@@ -56,6 +56,7 @@ func TestNormalizeGateToPrefix(t *testing.T) {
 	cases := map[string]string{
 		"calendar": "calendar",
 		"CALENDAR": "calendar",
+		"":         "",
 		"team-1":   "team-1",
 		"*":        "*",
 		" cal ":    "cal",
@@ -70,7 +71,7 @@ func TestNormalizeGateToPrefix(t *testing.T) {
 			t.Errorf("NormalizeGateToPrefix(%q) = %q, want %q", input, got, want)
 		}
 	}
-	for _, value := range []string{"", "with.dot", "-lead", "trail-", "under_score", "汉字"} {
+	for _, value := range []string{"with.dot", "-lead", "trail-", "under_score", "汉字"} {
 		if _, err := NormalizeGateToPrefix(value); err == nil {
 			t.Errorf("NormalizeGateToPrefix(%q) accepted an invalid label", value)
 		}

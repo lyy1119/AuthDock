@@ -29,9 +29,9 @@ AuthDock 集中管理鉴权与转发，上游服务保持独立。当前网关�
 | --- | --- | --- |
 | 进程、参数、监听器 | [main.go](../../main.go) | [部署](deployment.md) |
 | 认证、登录、令牌、限流 | [auth.go](../../internal/httpapi/auth.go), [session.go](../../internal/httpapi/session.go), [passwd](../../internal/passwd) | [认证](authentication.md) |
-| Portal 与网关 | [portal.go](../../internal/httpapi/portal.go), [gateway.go](../../internal/httpapi/gateway.go), [gate.go](../../internal/store/gate.go) | [网关](gateway.md) |
+| Portal 与网关 | [portal.go](../../internal/httpapi/portal.go), [preferences.go](../../internal/httpapi/preferences.go), [gateway.go](../../internal/httpapi/gateway.go), [gate.go](../../internal/store/gate.go) | [网关](gateway.md) |
 | Admin 管理 API | [server.go](../../internal/httpapi/server.go), [admin.go](../../internal/httpapi/admin.go) | [API](api.md) |
-| 管理界面、SPA 服务 | [web](../../web), [webui.go](../../internal/webui/webui.go) | [管理界面](management-ui.md) |
+| 门户设置、管理界面、SPA 服务 | [web](../../web), [webui.go](../../internal/webui/webui.go) | [管理界面](management-ui.md) |
 | SQLite、迁移、生命周期 | [store](../../internal/store), [migrations.go](../../internal/store/migrations.go) | [数据](storage.md) |
 | CI/CD 与发布 | [build.yml](../../.github/workflows/build.yml), [scripts/ci](../../scripts/ci), [Dockerfile](../../Dockerfile) | [发布与部署](deployment.md) |
 | 运行维护 | [main.go](../../main.go) | [排查与操作](operations.md) |

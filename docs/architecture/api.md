@@ -49,7 +49,8 @@ GET  /sw.js, /manifest.webmanifest, /icon-192.png, /icon-512.png, /assets/*
 POST /api/login    {"username":"alice","password":"...","return_to":"https://calendar.gw.example.net/today"}
 POST /api/token    {"refresh_token":"..."}
 POST /api/logout
-GET  /api/session                -> user, expiry, gateway domain, reachable addresses
+GET  /api/session                -> user, expiry, gateway domain, addresses, services and optional preferences
+PUT  /api/preferences            {"username":"alice","preferences":{"color":"#2563eb","categories":["工作"],"assignments":{"12":"工作"}}}
 ```
 
 `return_to` is validated against the gateway domain and echoed back as
@@ -58,9 +59,15 @@ GET  /api/session                -> user, expiry, gateway domain, reachable addr
 acceptable value wins, so a proxy that drops the query string cannot lose it.
 Without a target, the response lists the account's `addresses` so the page can
 show what it may open. Login without a redirect and session lookup also return
-optional `services` entries with `name`, public `url` and boolean `personal`.
+optional `services` entries with gate `id`, `name`, public `url` and boolean `personal`.
 Wildcard hosts have no launch address. Personal routes override matching shared
 URLs. No upstream address or owner ID is included.
+
+Preferences are replaced for the active gateway account. The supplied username
+must match the session. Use a six-digit hex color and at most 64 distinct
+trimmed category names of 1–32 characters, excluding 未分类. Empty arrays and
+maps are valid. Only visible gate IDs may be assigned. Omit an ID to unassign it.
+The server filters assignments when gates disappear or access changes.
 
 ### Management (requires an admin session or admin token)
 
@@ -78,3 +85,5 @@ DELETE /api/admin/gates/{id}
 GET    /api/admin/settings           {"gateway_domain","upstream_host","upstream_insecure","theme"}
 PUT    /api/admin/settings           same four fields
 ```
+
+For gate creation or update, an empty `to_prefix` selects the gateway domain and requires a non-reserved `to_suffix`. See [gateway routing](gateway.md).

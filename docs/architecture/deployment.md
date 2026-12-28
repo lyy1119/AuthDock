@@ -9,7 +9,7 @@ Last reviewed: 2026-12-28
 | Listener | Flag / env | Serves |
 | -------- | ---------- | ------ |
 | Management | `-addr`, `AUTH_DOCK_ADDR` (default `127.0.0.1:8080`) | `/login`, the management UI at `/admin/`, `/api/auth/*`, `/api/admin/*` |
-| Gateway | `-gateway-addr`, `AUTH_DOCK_GATEWAY_ADDR` (default `127.0.0.1:8081`) | The portal on the gateway domain itself, published services on its subdomains |
+| Gateway | `-gateway-addr`, `AUTH_DOCK_GATEWAY_ADDR` (default `127.0.0.1:8081`) | The portal on the gateway domain itself, path mounts and subdomain services |
 | Portal only | `-portal-addr`, `AUTH_DOCK_PORTAL_ADDR` (unset) | Optional extra listener that serves *only* the login portal; it refuses subdomains |
 
 AuthDock speaks plain HTTP on both. TLS belongs to a reverse proxy:
@@ -72,6 +72,8 @@ flowchart TD
     Retain -->|v* tag push on main history| Verify["Verify 7 assets + SHA256SUMS"]
     Verify --> Release["Release notes + GitHub Release"]
 ```
+
+All workflow JavaScript actions use the Node 24 runtime. The web job checks both HTML entries, the manifest, icons and worker before archiving.
 
 Go version comes from `go.mod` and the Node runtime is 24. Go builds set
 `CGO_ENABLED=0` and inject `main.version`, `main.commit`, and

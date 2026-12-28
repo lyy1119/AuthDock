@@ -85,7 +85,7 @@ func (s *server) serveGateway(w http.ResponseWriter, r *http.Request) {
 
 	// Debug mode: any host is accepted, and any path that is not a portal path is
 	// treated as a gate lookup so the proxy can be exercised without DNS.
-	if s.noDNCheck {
+	if s.noDNCheck && (host != domain || domain == "") {
 		if isPortalPath(r.URL.Path) {
 			s.servePortalRoutes(w, r, domain)
 			return
@@ -101,7 +101,11 @@ func (s *server) serveGateway(w http.ResponseWriter, r *http.Request) {
 
 	switch {
 	case host == domain:
-		s.servePortalRoutes(w, r, domain)
+		if store.ReservedApexPath(r.URL.Path) {
+			s.servePortalRoutes(w, r, domain)
+		} else {
+			s.serveGatedRequest(w, r, "", domain)
+		}
 	case strings.HasSuffix(host, "."+domain):
 		s.serveGatedRequest(w, r, firstLabel(host), domain)
 	default:
@@ -120,7 +124,7 @@ func portalAsset(path string) bool {
 
 func isPortalPath(path string) bool {
 	switch path {
-	case "/", "/login", "/api/login", "/api/logout", "/api/session", "/api/token":
+	case "/", "/login", "/api/login", "/api/logout", "/api/session", "/api/token", "/api/preferences":
 		return true
 	}
 	return portalAsset(path)
@@ -143,6 +147,8 @@ func (s *server) servePortalRoutes(w http.ResponseWriter, r *http.Request, domai
 		s.onlyMethod(http.MethodPost, s.handlePortalLogin)(w, r)
 	case "/api/logout":
 		s.onlyMethod(http.MethodPost, s.handlePortalLogout)(w, r)
+	case "/api/preferences":
+		s.onlyMethod(http.MethodPut, s.handlePreferences)(w, r)
 	case "/api/session":
 		// The portal reports the gateway session, never the management one.
 		s.onlyMethod(http.MethodGet, s.handlePortalSession)(w, r)
@@ -367,6 +373,9 @@ func (s *server) returnToCookie(r *http.Request) string {
 // redirectToLogin sends the visitor to the portal, remembering where they were.
 func (s *server) redirectToLogin(w http.ResponseWriter, r *http.Request, domain string) {
 	loginHost := domain
+	if domain != "" && requestHost(r) == domain {
+		loginHost = requestAuthority(r)
+	}
 	if loginHost == "" {
 		loginHost = requestHost(r)
 	}
@@ -472,6 +481,10 @@ func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Ga
 			// The TLS edge may have rewritten both the scheme and the Host.
 			pr.Out.Header.Set("X-Forwarded-Proto", requestProto(r))
 			pr.Out.Header.Set("X-Forwarded-Host", requestAuthority(r))
+			pr.Out.Header.Del("X-Forwarded-Prefix")
+			if gate.ToPrefix == "" {
+				pr.Out.Header.Set("X-Forwarded-Prefix", gate.RoutePrefix())
+			}
 			stripOwnCookies(pr.Out.Header)
 		},
 		ModifyResponse: func(resp *http.Response) error {
@@ -480,7 +493,12 @@ func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Ga
 				resp.Body.Close()
 				return errUpstreamRedirectLoop
 			}
-			rewriteLocation(resp, upstream, publicBase)
+			if gate.ToPrefix == "" {
+				resp.Header.Del("Service-Worker-Allowed")
+				rewriteMountedLocation(resp, upstream, publicBase, gate.RoutePrefix())
+			} else {
+				rewriteLocation(resp, upstream, publicBase)
+			}
 			return nil
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
@@ -729,4 +747,39 @@ func rewriteLocation(resp *http.Response, upstream *url.URL, publicBase string) 
 	}
 	parsed.Scheme, parsed.Host = public.Scheme, public.Host
 	resp.Header.Set("Location", parsed.String())
+}
+
+// Keep root-relative and internal redirects inside an apex mount. Relative
+// links and third-party redirect targets retain their original semantics.
+func rewriteMountedLocation(resp *http.Response, upstream *url.URL, publicBase, mount string) {
+	target, err := url.Parse(resp.Header.Get("Location"))
+	if err != nil || target.User != nil || (target.Scheme != "" && target.Scheme != "http" && target.Scheme != "https") {
+		return
+	}
+	public, err := url.Parse(publicBase)
+	if err != nil {
+		return
+	}
+	if target.Host != "" {
+		if !strings.EqualFold(target.Host, upstream.Host) && !strings.EqualFold(target.Host, public.Host) {
+			return
+		}
+	} else if !strings.HasPrefix(target.Path, "/") {
+		return
+	}
+	path := target.EscapedPath()
+	prefix := (&url.URL{Path: mount}).EscapedPath()
+	base := strings.TrimSuffix(upstream.EscapedPath(), "/")
+	if path != prefix && !strings.HasPrefix(path, prefix+"/") {
+		if base != "" && (path == base || strings.HasPrefix(path, base+"/")) {
+			path = strings.TrimPrefix(path, base)
+		}
+		path = prefix + "/" + strings.TrimPrefix(path, "/")
+	}
+	target.Scheme, target.Host = public.Scheme, public.Host
+	target.RawPath = path
+	target.Path, err = url.PathUnescape(path)
+	if err == nil {
+		resp.Header.Set("Location", target.String())
+	}
 }

@@ -5,9 +5,9 @@
   --ink: #182f35;
   --secondary: #546e73;
   --border: #dce8e7;
-  --accent: #10786e;
-  --bar: #11665f;
-  --mint: #46c59c;
+  --accent: var(--primary, #11665f);
+  --bar: var(--primary, #11665f);
+  --mint: color-mix(in srgb, var(--accent), white 28%);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
@@ -16,8 +16,8 @@
   --ink: #e9f3f5;
   --secondary: #aec3c9;
   --border: #2b3d46;
-  --accent: #76dec7;
-  --bar: #123e40;
+  --accent: color-mix(in srgb, var(--chosen, #11665f), white 52%);
+  --bar: color-mix(in srgb, var(--primary, #11665f) 62%, #10191e);
 }
 * { box-sizing: border-box }
 body { margin: 0; background: var(--bg); color: var(--ink) }
@@ -35,9 +35,9 @@ body { margin: 0; background: var(--bg); color: var(--ink) }
 .ant-alert { margin-bottom: 16px }
 .workspace { display: flex; flex-direction: column }
 header, footer { color: white; background: var(--bar) }
-header, nav, .brand, .appearance, .workspace h1, h2 { display: flex; align-items: center }
+header, nav, .brand, .workspace h1, h2 { display: flex; align-items: center }
 header {
-  --mint: #a6f1ce;
+  --mint: color-mix(in srgb, var(--chosen, #11665f), white 68%);
   justify-content: space-between;
   padding: calc(14px + env(safe-area-inset-top)) 4vw 14px;
 }
@@ -59,7 +59,7 @@ nav .ant-btn.ant-btn-text:hover, nav .ant-btn[aria-expanded=true] { background: 
 h1 .anticon { color: #eaa033; font-size: 27px }
 h1 .anticon-moon { color: #899cef }
 .category { margin-top: 24px; padding: 22px 26px 26px }
-h2 { font-size: 17px; gap: 9px; margin: 0 0 22px }
+h2 { overflow-wrap: anywhere; font-size: 17px; gap: 9px; margin: 0 0 22px }
 h2 .anticon { color: var(--accent); font-size: 20px }
 small { margin-left: auto; color: var(--secondary); font-size: 13px; font-weight: 500 }
 .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 6px }
@@ -89,11 +89,7 @@ small { margin-left: auto; color: var(--secondary); font-size: 13px; font-weight
   .service:hover .tile { transform: translateY(-3px) }
 }
 .empty { padding: 44px 16px; text-align: center; color: var(--secondary) }
-footer { text-align: center; padding: 15px 16px calc(15px + env(safe-area-inset-bottom)); font-size: 13px; color: #d4ece9; overflow-wrap: anywhere }
-.account { overflow-wrap: anywhere; font-weight: 600 }
-.appearance { justify-content: space-between; margin: 24px 0 }
-.appearance { flex-direction: column; align-items: flex-start; gap: 10px }
-.appearance .ant-radio-button-wrapper { padding-inline: 10px }
+footer { text-align: center; padding: 15px 16px calc(15px + env(safe-area-inset-bottom)); font-size: 13px; color: white; overflow-wrap: anywhere }
 @media (max-width: 560px) {
   header { padding: calc(8px + env(safe-area-inset-top)) 12px 8px 20px }
   nav { gap: 5px }

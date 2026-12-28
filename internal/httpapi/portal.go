@@ -19,18 +19,20 @@ import (
 // gateway domain configured in the system settings.
 
 type portalService struct {
+	ID       int64  `json:"id"`
 	Name     string `json:"name"`
 	URL      string `json:"url"`
 	Personal bool   `json:"personal"`
 }
 
 type portalSessionResponse struct {
-	Services   []portalService `json:"services,omitempty"`
-	OK         bool            `json:"ok"`
-	User       *userPayload    `json:"user,omitempty"`
-	ExpiresAt  string          `json:"expires_at,omitempty"`
-	Domain     string          `json:"domain,omitempty"`
-	RedirectTo string          `json:"redirect_to,omitempty"`
+	Preferences *portalPreferences `json:"preferences,omitempty"`
+	Services    []portalService    `json:"services,omitempty"`
+	OK          bool               `json:"ok"`
+	User        *userPayload       `json:"user,omitempty"`
+	ExpiresAt   string             `json:"expires_at,omitempty"`
+	Domain      string             `json:"domain,omitempty"`
+	RedirectTo  string             `json:"redirect_to,omitempty"`
 	// ReturnToRejected tells the page that a bounce target was present but not
 	// acceptable, so it can say so instead of silently staying put.
 	ReturnToRejected bool `json:"return_to_rejected,omitempty"`
@@ -228,12 +230,15 @@ func (s *server) handlePortalLogin(w http.ResponseWriter, r *http.Request) {
 
 	var addresses []string
 	var services []portalService
+	var prefs *portalPreferences
 	if redirectTo == "" {
 		addresses, services = s.accountServices(r, *user, domain)
+		prefs = s.preferences(r, user.ID, services)
 	}
 
 	s.logger.Info("portal login redirect", "user", user.Username, "return_to", redirectTo)
 	s.writeJSON(w, http.StatusOK, portalSessionResponse{
+		Preferences:      prefs,
 		OK:               true,
 		User:             &userPayload{Username: user.Username, Role: user.Role},
 		ExpiresAt:        issued.AccessExpiry.UTC().Format(time.RFC3339),
@@ -268,7 +273,11 @@ func (s *server) accountServices(r *http.Request, user store.User, domain string
 			continue
 		}
 		gate.ToSuffix = strings.TrimPrefix(gate.RoutePrefix(), "/")
-		item := portalService{gate.Name, gate.Target(domain), gate.UserID != nil}
+		item := portalService{ID: gate.ID, Name: gate.Name, URL: gate.Target(domain), Personal: gate.UserID != nil}
+		if gate.ToPrefix == "" {
+			// A directory URL keeps relative scripts and links inside the mount.
+			item.URL += "/"
+		}
 		if i, exists := seen[item.URL]; exists {
 			if item.Personal {
 				services[i] = item
@@ -336,16 +345,19 @@ func (s *server) handlePortalSession(w http.ResponseWriter, r *http.Request) {
 
 	var addresses []string
 	var services []portalService
+	var prefs *portalPreferences
 	if user, err := s.store.GetUserByUsername(r.Context(), session.Username); err == nil {
 		addresses, services = s.accountServices(r, *user, domain)
+		prefs = s.preferences(r, user.ID, services)
 	}
 
 	s.writeJSON(w, http.StatusOK, portalSessionResponse{
-		OK:        true,
-		User:      &userPayload{Username: session.Username, Role: session.Role},
-		ExpiresAt: session.ExpiresAt.UTC().Format(time.RFC3339),
-		Domain:    domain,
-		Services:  services,
-		Addresses: addresses,
+		Preferences: prefs,
+		OK:          true,
+		User:        &userPayload{Username: session.Username, Role: session.Role},
+		ExpiresAt:   session.ExpiresAt.UTC().Format(time.RFC3339),
+		Domain:      domain,
+		Services:    services,
+		Addresses:   addresses,
 	})
 }

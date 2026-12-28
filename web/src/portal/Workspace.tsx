@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Input, Modal, Radio, type InputRef } from 'antd'
+import { Alert, Button, Input, type InputRef } from 'antd'
 import {
   BookOutlined, CalendarOutlined, CloudOutlined, CodeOutlined, CustomerServiceOutlined,
-  FolderOutlined, LogoutOutlined, MoonOutlined, PictureOutlined, SearchOutlined,
-  SunOutlined, TeamOutlined, UserOutlined, VideoCameraOutlined,
+  FolderOutlined, MoonOutlined, PictureOutlined, SearchOutlined,
+  SunOutlined, InboxOutlined, UserOutlined, VideoCameraOutlined,
 } from '@ant-design/icons'
 import { Brand } from './Brand'
+import Profile from './Profile'
+import { defaults, groups, unassigned, type Preferences, type Session, type Service } from './preferences'
 
-type Service = { name: string; url: string; personal: boolean }
-export type Session = { user: { username: string }; services?: Service[]; expires_at: string }
-type Props = { session: Session; notice: string; appearance: string; onAppearance: (value: string) => void }
+type Props = { session: Session; notice: string; appearance: string; onAppearance: (value: string) => void; onSaved: (prefs: Preferences) => void }
 
 const glyphs = [
   [/music|audio|音乐/, CustomerServiceOutlined],
@@ -41,12 +41,21 @@ function Greeting({ name }: { name: string }) {
   return <h1>{night ? <MoonOutlined /> : <SunOutlined />}<span>{name}，{greeting}！</span></h1>
 }
 
-export default function Workspace({ session, notice, appearance, onAppearance }: Props) {
+export default function Workspace({ session, notice, appearance, onAppearance, onSaved }: Props) {
   const [search, setSearch] = useState(false)
   const [query, setQuery] = useState('')
-  const [profile, setProfile] = useState(false)
-  const [failure, setFailure] = useState(false)
-  const [pending, setPending] = useState(false)
+  const [profile, setProfile] = useState(location.hash === '#/me')
+  useEffect(() => {
+    const change = () => {
+      setProfile(location.hash === '#/me')
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', change)
+    return () => window.removeEventListener('hashchange', change)
+  }, [])
+  useEffect(() => {
+    document.title = profile ? '我的 · AuthDock' : 'AuthDock · 服务门户'
+  }, [profile])
   const input = useRef<InputRef>(null)
   const keyword = query.trim().toLowerCase()
   const services = (session.services || []).filter(item =>
@@ -70,18 +79,6 @@ export default function Workspace({ session, notice, appearance, onAppearance }:
     }
   }, [session.expires_at])
 
-  async function logout() {
-    setPending(true)
-    try {
-      const response = await fetch('./api/logout', { method: 'POST' })
-      if (!response.ok || !(await response.json()).ok) throw new Error()
-      location.replace('./')
-    } catch {
-      setFailure(true)
-      setPending(false)
-    }
-  }
-
   function toggleSearch() {
     setQuery('')
     setSearch(!search)
@@ -90,13 +87,13 @@ export default function Workspace({ session, notice, appearance, onAppearance }:
   return <div className="workspace">
     <header>
       <Brand />
-      <nav>
+      {profile ? <a className="back" href="#/">返回门户</a> : <nav>
         <Button type="text" aria-label="搜索" title="搜索" aria-expanded={search} onClick={toggleSearch} icon={<SearchOutlined />} />
         <i />
-        <Button type="text" aria-label="我的" title="我的" onClick={() => setProfile(true)} icon={<UserOutlined />} />
-      </nav>
+        <Button type="text" aria-label="我的" title="我的" href="#/me" icon={<UserOutlined />} />
+      </nav>}
     </header>
-    <main>
+    {profile ? <Profile session={session} appearance={appearance} onAppearance={onAppearance} onSaved={onSaved} /> : <main>
       <Greeting name={username} />
       {notice && <Alert type="warning" message={notice} />}
       {search && <Input size="large" allowClear prefix={<SearchOutlined />} ref={input}
@@ -104,12 +101,10 @@ export default function Workspace({ session, notice, appearance, onAppearance }:
         onChange={event => setQuery(event.target.value)} onPressEnter={() => {
           if (services.length === 1) location.assign(services[0].url)
         }} onKeyDown={event => { if (event.key === 'Escape') toggleSearch() }} />}
-      {[true, false].map(personal => {
-        const items = services.filter(item => item.personal === personal)
-        if (!items.length) return null
-        return <section key={String(personal)} className="panel category">
-          <h2>{personal ? <FolderOutlined /> : <TeamOutlined />}
-            {personal ? '个人服务' : '共享服务'}<small>{items.length}</small>
+      {groups(services, session.preferences ?? defaults).map(([name, items]) => {
+        return <section key={name} className="panel category">
+          <h2>{name === unassigned ? <InboxOutlined /> : <FolderOutlined />}
+            {name}<small>{items.length}</small>
           </h2>
           <div className="grid">{items.map(item => <ServiceLink key={item.url} service={item} />)}</div>
         </section>
@@ -117,19 +112,7 @@ export default function Workspace({ session, notice, appearance, onAppearance }:
       {!services.length && <p role="status" className="panel empty">
         {keyword ? '没有找到匹配的服务' : '暂无可用服务，请联系管理员配置网关。'}
       </p>}
-    </main>
+    </main>}
     <footer>{location.host}</footer>
-    <Modal title="我的" open={profile} footer={null} width={380} centered onCancel={() => setProfile(false)}>
-      <p className="account"><UserOutlined /> {username}</p>
-      <p>会话有效期至 {new Date(session.expires_at).toLocaleString('zh-CN')}</p>
-      <div className="appearance">本机外观
-        <Radio.Group optionType="button" buttonStyle="solid" aria-label="本机外观" value={appearance} onChange={e => onAppearance(e.target.value)} options={[
-          { value: 'default', label: '默认' }, { value: 'light', label: '亮色' },
-          { value: 'dark', label: '暗色' }, { value: 'auto', label: '系统' },
-        ]} />
-      </div>
-      {failure && <Alert type="error" message="退出失败，请检查网络后重试。" />}
-      <Button danger block icon={<LogoutOutlined />} loading={pending} onClick={logout}>退出登录</Button>
-    </Modal>
   </div>
 }

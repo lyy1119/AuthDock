@@ -97,6 +97,7 @@ func NewPortal(opts Options) http.Handler {
 	mux.HandleFunc("/login", s.portalGuard(s.handlePortalPage))
 	mux.HandleFunc("/api/login", s.portalGuard(s.onlyMethod(http.MethodPost, s.handlePortalLogin)))
 	mux.HandleFunc("/api/logout", s.portalGuard(s.onlyMethod(http.MethodPost, s.handlePortalLogout)))
+	mux.HandleFunc("/api/preferences", s.portalGuard(s.onlyMethod(http.MethodPut, s.handlePreferences)))
 	mux.HandleFunc("/api/session", s.portalGuard(s.onlyMethod(http.MethodGet, s.handlePortalSession)))
 	mux.HandleFunc("/api/token", s.portalGuard(s.onlyMethod(http.MethodPost, s.handleTokenRefresh)))
 	mux.HandleFunc("/api/", s.portalGuard(s.handleUnknownAPI))

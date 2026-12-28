@@ -21,7 +21,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       release: ${{ steps.version.outputs.release }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -43,10 +43,10 @@ jobs:
     needs: check-ref
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: true
@@ -54,7 +54,7 @@ jobs:
         run: |
           CGO_ENABLED=0 go vet ./...
           CGO_ENABLED=0 go test ./... -count=1
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Packaging tests
@@ -65,7 +65,7 @@ jobs:
     env:
       VITE_APP_VERSION: ${{ needs.check-ref.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-node@v7
@@ -78,15 +78,17 @@ jobs:
           npm ci --no-audit --no-fund
           npm test --if-present
           npm run build
-          test -f dist/index.html
-      - uses: actions/setup-python@v5
+          for file in index.html portal.html sw.js manifest.webmanifest icon-192.png icon-512.png; do
+            test -s "dist/$file"
+          done
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - name: Archive independent web assets
         env:
           VERSION: ${{ needs.check-ref.outputs.version }}
         run: python scripts/ci/package.py --web web/dist --stem "$PROJECT_NAME-$VERSION-web-dist"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pkg-${{ needs.check-ref.outputs.version }}-web-dist
           path: packages/*.tar.gz
@@ -122,13 +124,13 @@ jobs:
       TARGET_ARCH: ${{ matrix.arch }}
       BIN_EXT: ${{ matrix.ext }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
           cache: true
@@ -145,7 +147,7 @@ jobs:
         shell: bash
         run: |
           python scripts/ci/package.py --binary "build/authdock$BIN_EXT" --stem "$PROJECT_NAME-$VERSION-$TARGET_OS-$TARGET_ARCH" --os "$TARGET_OS"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pkg-${{ needs.check-ref.outputs.version }}-${{ matrix.os }}-${{ matrix.arch }}
           path: packages/*
@@ -162,14 +164,14 @@ jobs:
       VERSION: ${{ needs.check-ref.outputs.version }}
       TARGET_ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: pkg-${{ needs.check-ref.outputs.version }}-linux-${{ matrix.arch }}
           path: input/binary
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: pkg-${{ needs.check-ref.outputs.version }}-web-dist
           path: input/web
@@ -181,8 +183,8 @@ jobs:
           tar -xzf "input/web/$PROJECT_NAME-$VERSION-web-dist.tar.gz"
           test -x "bin/linux/$TARGET_ARCH/authdock"
           test -f web/dist/index.html
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
       - name: Build and export Docker image
         run: |
           set -euo pipefail
@@ -217,7 +219,7 @@ jobs:
           echo "AuthDock did not become healthy in time" >&2
           docker inspect --format 'Container status: {{.State.Status}} exit={{.State.ExitCode}}' "$cid"
           exit 1
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: pkg-${{ needs.check-ref.outputs.version }}-docker-${{ matrix.arch }}
           path: packages/*.tar.gz
@@ -230,14 +232,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: python scripts/ci/release_notes.py "$GITHUB_REF_NAME"
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: pkg-*
           merge-multiple: true
@@ -250,7 +252,7 @@ jobs:
           set -euo pipefail
           sha256sum -- * > ../SHA256SUMS.txt
           mv ../SHA256SUMS.txt .
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           name: ${{ github.ref_name }}
           tag_name: ${{ github.ref_name }}

@@ -4,7 +4,8 @@ import { Alert, Button, ConfigProvider, Form, Input, Spin, theme } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 import { LockOutlined, UserOutlined } from '@ant-design/icons'
 import { Brand } from './Brand'
-import Workspace, { type Session } from './Workspace'
+import Workspace from './Workspace'
+import { defaults, readableColor, type Session } from './preferences'
 import './portal.css'
 
 const root = document.documentElement
@@ -39,14 +40,22 @@ function Entry() {
   const mode = appearance === 'default' ? preference : appearance
   const dark = mode === 'dark' || (mode === 'auto' && systemDark)
   const [session, setSession] = useState<Session>()
+  const color = admin ? '#2563eb' : session?.preferences?.color ?? defaults.color
+  const primary = readableColor(color)
   const [checking, setChecking] = useState(!admin)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     root.dataset.theme = dark ? 'dark' : 'light'
-    document.title = admin ? 'AuthDock · 管理登录' : 'AuthDock · 服务门户'
-  }, [dark])
+    root.style.setProperty('--primary', primary)
+    root.style.setProperty('--chosen', color)
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', primary)
+  }, [dark, primary, color])
+
+  useEffect(() => {
+    if (!session) document.title = admin ? 'AuthDock · 管理登录' : 'AuthDock · 服务门户'
+  }, [session])
 
   useEffect(() => {
     if (admin) return
@@ -76,7 +85,7 @@ function Entry() {
       if (admin) return location.replace('./admin/')
       if (data.redirect_to) return location.replace(data.redirect_to)
       // Keep the native client's token pair out of React state.
-      setSession({ user: data.user, services: data.services, expires_at: data.expires_at })
+      setSession({ user: data.user, services: data.services, preferences: data.preferences, expires_at: data.expires_at })
       if (data.return_to_rejected) setError('原地址不属于网关域名，已取消跳转。')
       history.replaceState(null, '', './')
     } catch {
@@ -93,10 +102,11 @@ function Entry() {
 
   return <ConfigProvider locale={zhCN} theme={{
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-    token: { colorPrimary: dark ? '#44cbb3' : '#116e65', borderRadius: 10, fontFamily: 'inherit' },
+    token: { colorPrimary: primary, borderRadius: 10, fontFamily: 'inherit' },
   }}>
     {checking ? <div className="center"><Spin size="large" /></div> : session ?
-      <Workspace session={session} notice={error} appearance={appearance} onAppearance={changeAppearance} /> :
+      <Workspace session={session} notice={error} appearance={appearance} onAppearance={changeAppearance}
+        onSaved={preferences => setSession({ ...session, preferences })} /> :
       <main className="center">
         <section className="panel sign-in">
           <h1><Brand /></h1>

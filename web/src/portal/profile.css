@@ -1,0 +1,52 @@
+.back { color: white; font-size: 14px; text-decoration: none; line-height: 44px }
+.back:hover { text-decoration: underline }
+.workspace main.profile { width: min(92%, 1050px); margin-top: 36px }
+.workspace .profile h1 { display: block; font-size: 26px; margin: 0 0 4px }
+.profile p { color: var(--secondary); font-size: 14px; margin: 0 0 20px; line-height: 1.7 }
+.settings { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 20px; align-items: start }
+.settings .panel { border-radius: 16px }
+.settings .tabs { display: flex; flex-direction: column; gap: 5px; padding: 8px; position: sticky; top: 16px }
+.tabs button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: none;
+  border: none;
+  border-radius: 10px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  width: 100%;
+  padding: 12px 14px;
+  cursor: pointer;
+}
+.tabs button:hover { background: var(--bg) }
+.tabs button[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 13%, transparent) }
+.settings-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; font-size: 14px }
+.settings-body section { padding: 24px }
+.profile h2 { margin: 0 0 14px; font-size: 16px }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 0; overflow-wrap: anywhere }
+.row + .row, .profile p + .row { border-top: 1px solid var(--border) }
+.row:last-child { padding-bottom: 0 }
+.row:first-child { padding-top: 0 }
+.row h2 { margin: 0 }
+.row small { display: block; margin-top: 4px; color: var(--secondary); font-size: 12px }
+.row .ant-select { width: min(38%, 210px); flex-shrink: 0 }
+.actions { display: flex }
+.palette { display: flex; flex-wrap: wrap; gap: 14px; padding: 4px 3px 20px; border-bottom: 1px solid var(--border) }
+.palette button { width: 36px; height: 36px; border-radius: 50%; color: white; border: none; cursor: pointer; font-size: 17px }
+.palette button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 3px }
+.picker { display: flex; gap: 12px; align-items: center; font-family: monospace }
+.picker input { cursor: pointer; background: transparent; width: 42px; height: 36px; padding: 0; border: 0 }
+@media (max-width: 720px) {
+  .workspace main.profile { margin-top: 22px }
+  .settings { grid-template-columns: minmax(0, 1fr); gap: 14px }
+  .settings .tabs { position: static; flex-direction: row; padding: 5px }
+  .tabs button { justify-content: center; padding: 10px 4px; gap: 6px }
+  .settings-body { gap: 14px }
+  .settings-body section { padding: 16px }
+  .settings-body .ant-radio-button-wrapper { padding-inline: 9px }
+  .palette { gap: 10px }
+  .palette button { width: 30px; height: 30px }
+}

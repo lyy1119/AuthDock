@@ -58,3 +58,14 @@ upgrades in place on the next start.
 | 5 | `sessions`; gate routes unique per scope |
 | 6 | `sessions.scope` |
 | 7 | `sessions.kind` and `sessions.family` (refresh tokens, revocation) |
+
+## Portal preferences and apex routes
+
+Schema v7 remains unchanged. `settings` stores one JSON value under
+`portal.preferences.<user ID>`. Deleting the account removes its preferences
+in the same transaction. Assignments use autoincrement gate IDs.
+
+The existing gate constraint requires a nonempty label. The store encodes
+the apex as `@`, which cannot be entered as a DNS label, and decodes it to
+an empty API string. Older binaries do not implement these routes. Before
+rolling back, remove new apex routes or restore a pre-upgrade backup.

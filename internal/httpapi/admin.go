@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/lyy1119/AuthDock/internal/passwd"
@@ -612,7 +613,10 @@ func validateGateInput(name, from, toPrefix, toSuffix string) string {
 	if _, err := store.NormalizeGateToPrefix(toPrefix); err != nil {
 		return "目标子域名只能包含字母、数字和连字符，或使用 * 通配"
 	}
-	if _, err := store.NormalizeGateToSuffix(toSuffix); err != nil {
+	if _, _, err := store.NormalizeGateRoute(toPrefix, toSuffix); err != nil {
+		if strings.TrimSpace(toPrefix) == "" {
+			return "子域名留空时请填写有效路径，例如 app/music，不能使用门户保留路径"
+		}
 		return "目标路径前缀不能包含空格，最长 255 个字符"
 	}
 	return ""

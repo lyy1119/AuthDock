@@ -12,7 +12,7 @@ only ever serves one shell):
 | Page | What it does |
 | ---- | ------------ |
 | 用户管理 | Accounts with an inline password field, a role select, a per-row save button, create dialog and delete. The signed-in account is marked and cannot delete itself; demoting yourself signs you out. |
-| 网关设置 | One row per gate: 名称, 目标 (`https://<prefix>.<domain>/<suffix>`, edited inline), 源, 作用域 (global or one account), save and delete, plus a create dialog. |
+| 网关设置 | One row per gate: 名称, 目标 (`https://[<prefix>.]<domain>/<suffix>`, edited inline), 源, 作用域 (global or one account), save and delete, plus a create dialog. |
 | 系统设置 | Gateway domain, upstream Host mode, upstream certificate check, and 界面配色 (亮色 / 暗色 / 自动). |
 
 ## User portal and login
@@ -23,11 +23,14 @@ the listener mode and the configured theme. The management login uses
 `api/auth/login`, while the gateway uses `api/login` and restores the user
 from `api/session`. The portal only follows server-validated login redirects.
 
-The portal groups services by account scope, searches names and URLs locally,
-and uses local icons with an initial fallback. The profile dialog offers
-logout and a device preference (default, light, dark, system). Default
-inherits the server theme. The device preference does not change management
-settings. The management SPA still uses its own theme provider.
+The [profile page](../../web/src/portal/Profile.tsx) at `#/me` uses a side
+navigation on desktop and horizontal tabs on mobile. 账号 shows expiry and
+logout. 外观 saves the accent to the account and display mode to the device
+(default inherits the server theme). Management and its login use blue.
+分类 manages ordered names and assignments by gate ID. Renames keep assignments.
+Deleting a category returns its services to 未分类. The launcher hides empty
+groups and searches visible services by name and URL. Scope controls access
+independently of category.
 
 Only the portal registers the native Service Worker in a secure context.
 Its scope is relative to the portal. It handles GET navigations to the home

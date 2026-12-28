@@ -10,7 +10,7 @@ Last reviewed: 2026-12-28
 
 | Request host | Served |
 | ------------ | ------ |
-| the gateway domain (`gw.example.net`) | the portal and its `/api/*` endpoints |
+| the gateway domain (`gw.example.net`) | portal, API and authenticated path mounts |
 | `<label>.<gateway domain>` (`calendar.gw.example.net`) | the published service for that label |
 | anything else | the connection is dropped: no page, nothing revealed |
 
@@ -32,6 +32,24 @@ an account-scoped gate beats a global one, a longer `<to_suffix>` beats a shorte
 one. `to_suffix` is stripped before forwarding, so
 `app.gw.example.net/tools/deep` with `to_suffix = tools` reaches the upstream as
 `/deep`.
+
+### Apex path mounts
+
+A blank `to_prefix` selects the gateway domain. A non-empty path such as
+`/app/music` is required. Root, login, admin, api, assets, healthz, sw.js,
+manifest.webmanifest and the two PWA icon paths are reserved. Subdomain
+wildcards never match the apex. The portal-only listener does not proxy apps.
+
+For `/app/music/track?id=3` the upstream receives `/track?id=3` with
+`X-Forwarded-Prefix: /app/music`. The launcher adds a trailing slash to the
+entry URL so relative assets resolve under the mount. Root-relative and
+upstream-host redirects are mapped back to the mount. Use a service that
+supports a public base path. HTML, JavaScript, cookie paths and absolute API
+URLs inside the application are not rewritten.
+
+Mount only fully trusted applications here. Scripts run with the portal origin
+and can access its API and browser storage. Use a separate subdomain if an
+application needs isolation or uses root-relative resources.
 
 ### Answers
 
