@@ -42,3 +42,14 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Generated frontend and CI assets (never commit the bundle)
+/web/dist/
+/internal/webui/dist/
+/build/
+/packages/
+/artifacts/
+/release-body.md
+__pycache__/
+.env.*
+!.env.example

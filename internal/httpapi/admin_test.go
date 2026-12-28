@@ -426,7 +426,7 @@ func TestAdminGates(t *testing.T) {
 	}
 }
 
-// assetPath pulls the built script URL out of the embedded index.html.
+// assetPath pulls the built script URL out of the SPA index.html.
 func assetPath(t *testing.T, html string) string {
 	t.Helper()
 	marker := `src="./`

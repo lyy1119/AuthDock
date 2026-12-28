@@ -1,12 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// The bundle is emitted straight into the Go package that embeds it, so a
-// single `make build` produces one self-contained executable.
+// The compiled frontend is an independent deployment asset.
 export default defineConfig({
   plugins: [react()],
   build: {
-    outDir: '../internal/webui/dist',
+    outDir: 'dist',
     emptyOutDir: true,
     assetsDir: 'assets',
   },

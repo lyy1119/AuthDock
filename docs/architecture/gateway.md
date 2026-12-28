@@ -1,0 +1,72 @@
+# Gateway routing and proxying
+
+[Development](../../DEVELOPMENT.md) · [Architecture index](overview.md)
+
+Last reviewed: 2026-12-28
+
+## Gateway behaviour
+
+### Host dispatch
+
+| Request host | Served |
+| ------------ | ------ |
+| the gateway domain (`gw.example.net`) | the portal and its `/api/*` endpoints |
+| `<label>.<gateway domain>` (`calendar.gw.example.net`) | the published service for that label |
+| anything else | the connection is dropped: no page, nothing revealed |
+
+`-no-dn-check` disables that check for local debugging; the start-up log records
+`domain_check=off`.
+
+### Routing
+
+Each gate publishes `https://<to_prefix>.<gateway domain>/<to_suffix><rest>` from
+`<from><rest>`. Several gates may share an address:
+
+```text
+alice: calendar.gw.example.net -> 127.0.0.1:9101
+bob:   calendar.gw.example.net -> 127.0.0.1:9102
+```
+
+Resolution order for one request: an exact `<to_prefix>` beats the `*` wildcard,
+an account-scoped gate beats a global one, a longer `<to_suffix>` beats a shorter
+one. `to_suffix` is stripped before forwarding, so
+`app.gw.example.net/tools/deep` with `to_suffix = tools` reaches the upstream as
+`/deep`.
+
+### Answers
+
+| Situation | Response |
+| --------- | -------- |
+| Signed in, gate found | Proxied |
+| Signed in, no gate for this account (or nobody published it) | `404` with a neutral page: it names the account, explains there is no route, and offers buttons back to the portal. Foreign and missing addresses are **indistinguishable**, so routes cannot be enumerated. |
+| Not signed in | `302` to `https://<gateway domain>/login?return_to=<original URL>` |
+
+### What the upstream sees
+
+- `Host`: the address the gateway dials (default), or the public host when
+  「上游 Host 传递方式」 is set to `preserve` — needed only for an upstream that
+  picks its site from the virtual host header, such as another Caddy or nginx.
+  Most application servers validate `Host`, so `upstream` is the default.
+- `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` are added.
+- **No AuthDock cookies**: `__Secure-gateway_session`, `gateway_session` and
+  `authdock_session` are stripped, and any upstream `Set-Cookie` for those names
+  is dropped, so a service can neither read nor overwrite the session. Other
+  cookies pass through untouched.
+- Upstream `Location` headers pointing at the upstream host are rewritten to the
+  public address, and percent-encoded paths are preserved.
+
+### Upstream TLS
+
+`from` accepts `host:port` (plain HTTP) or `https://host:port`. An https upstream
+whose certificate AuthDock cannot verify — a Caddy with `tls internal`, a self
+signed service — needs 「跳过上游 HTTPS 证书校验」 (`upstream_insecure`); without
+it the request fails with a clear `502` and the certificate error in the log.
+
+### The redirect guard
+
+If an upstream answers with a redirect that would loop — the target is the
+address the visitor just asked for, or a plain HTTP request is answered with an
+HTTPS redirect for the same host and path — AuthDock answers `502` with a page
+explaining the loop instead of letting the browser bounce. That is what pointing
+an `http://` gate at an HTTPS-only service looks like; the fix is an `https://`
+`from` (plus the CA opt-in) or an HTTP port on the service.
