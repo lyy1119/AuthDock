@@ -47,7 +47,7 @@ one. `to_suffix` is stripped before forwarding, so
   「上游 Host 传递方式」 is set to `preserve` — needed only for an upstream that
   picks its site from the virtual host header, such as another Caddy or nginx.
   Most application servers validate `Host`, so `upstream` is the default.
-- `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` are added.
+- `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` are added. The latter two preserve the public authority and scheme supplied by the trusted TLS edge even when both internal hops use HTTP. Configure that edge to overwrite client-supplied forwarding headers.
 - **No AuthDock cookies**: `__Secure-gateway_session`, `gateway_session` and
   `authdock_session` are stripped, and any upstream `Set-Cookie` for those names
   is dropped, so a service can neither read nor overwrite the session. Other

@@ -111,6 +111,7 @@ func newGatewayEnv(t *testing.T, noDNCheck bool) *gatewayEnv {
 
 	clock := &fakeClock{current: time.Date(2026, time.January, 1, 12, 0, 0, 0, time.UTC)}
 	options := Options{
+		WebUI:     testWebUI(),
 		Store:     db,
 		Sessions:  NewDBSessions(db, DefaultSessionTTL, DefaultRefreshTTL),
 		Now:       clock.Now,
@@ -184,7 +185,7 @@ func TestGatewayServesPortalAtApex(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("apex / = %d, want 200", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "使用你的账号登录") {
+	if !strings.Contains(rec.Body.String(), `data-mode="portal"`) {
 		t.Fatal("apex did not serve the login page")
 	}
 
@@ -200,7 +201,7 @@ func TestGatewayRefusesForeignHost(t *testing.T) {
 	if rec.Code != http.StatusMisdirectedRequest {
 		t.Fatalf("foreign host = %d, want 421", rec.Code)
 	}
-	if strings.Contains(rec.Body.String(), "使用你的账号登录") {
+	if strings.Contains(rec.Body.String(), `data-mode="portal"`) {
 		t.Fatal("the login page leaked to a foreign host")
 	}
 }
@@ -450,6 +451,7 @@ func TestGatewaySessionSurvivesRestart(t *testing.T) {
 
 	// A second handler with a fresh session cache but the same database.
 	options := Options{
+		WebUI:    testWebUI(),
 		Store:    env.db,
 		Sessions: NewDBSessions(env.db, DefaultSessionTTL, DefaultRefreshTTL),
 		Now:      env.clock.Now,
@@ -802,5 +804,47 @@ func TestGatewayDetectsUpstreamRedirectLoop(t *testing.T) {
 	}
 	if !strings.Contains(body, "https://") {
 		t.Fatalf("the loop page does not suggest an https upstream: %s", body)
+	}
+}
+
+func TestPortalServicesAndForwardedHTTPS(t *testing.T) {
+	env := newGatewayEnv(t, false)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Observed-Proto", r.Header.Get("X-Forwarded-Proto"))
+		w.Header().Set("X-Observed-Host", r.Header.Get("X-Forwarded-Host"))
+	}))
+	defer upstream.Close()
+	alice, bob := env.userID(t, "alice"), env.userID(t, "bob")
+	env.gate(t, "Shared", upstream.URL, "docs", "", nil)
+	env.gate(t, "Personal", upstream.URL, "music", "", &alice)
+	env.gate(t, "Hidden", upstream.URL, "secret", "", &bob)
+	cookie := env.login(t, "alice", alicePassword, "")
+	rec := requestAt(env.handler, "GET", gatewayDomainName, "/api/session", cookie, nil)
+	var data portalSessionResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &data); err != nil {
+		t.Fatal(err)
+	}
+	if len(data.Addresses) != 2 || len(data.Services) != 2 || data.Services[0].Personal || !data.Services[1].Personal || data.Services[1].Name != "Personal" || strings.Contains(rec.Body.String(), upstream.URL) || strings.Contains(rec.Body.String(), "Hidden") {
+		t.Fatalf("unexpected services: %+v", data.Services)
+	}
+	host := "music." + gatewayDomainName
+	rec = requestAt(env.handler, "GET", "edge.internal", "/", cookie, map[string]string{
+		"X-Forwarded-Proto": "https", "X-Forwarded-Host": host,
+	})
+	if rec.Code != 200 || rec.Header().Get("X-Observed-Proto") != "https" || rec.Header().Get("X-Observed-Host") != host {
+		t.Fatalf("forwarding: %d %v", rec.Code, rec.Header())
+	}
+}
+
+func TestPortalAssetsStayOnApex(t *testing.T) {
+	env := newGatewayEnv(t, false)
+	portal := newPortalEnv(t, true, false)
+	for _, path := range []string{"/sw.js", "/manifest.webmanifest", "/assets/app-123.js"} {
+		apex := requestAt(env.handler, "GET", gatewayDomainName, path, nil, nil)
+		only := portalRequest(t, portal, "GET", path, portalDomain, nil)
+		sub := requestAt(env.handler, "GET", "music."+gatewayDomainName, path, nil, nil)
+		if apex.Code != 200 || only.Code != 200 || sub.Code != 302 || apex.Body.String() != only.Body.String() {
+			t.Fatalf("%s: apex %d, portal %d, subdomain %d", path, apex.Code, only.Code, sub.Code)
+		}
 	}
 }

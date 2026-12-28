@@ -44,7 +44,8 @@ account answers `{"logged_out":true}` and revokes the session.
 ### Portal (gateway listener, apex host only)
 
 ```http
-GET  /             or /login     the login page (HTML)
+GET  /             or /login     React portal entry (HTML)
+GET  /sw.js, /manifest.webmanifest, /icon-192.png, /icon-512.png, /assets/*
 POST /api/login    {"username":"alice","password":"...","return_to":"https://calendar.gw.example.net/today"}
 POST /api/token    {"refresh_token":"..."}
 POST /api/logout
@@ -56,7 +57,10 @@ GET  /api/session                -> user, expiry, gateway domain, reachable addr
 `gateway_return_to` cookie the gateway sets when it bounces a visitor — the first
 acceptable value wins, so a proxy that drops the query string cannot lose it.
 Without a target, the response lists the account's `addresses` so the page can
-show what it may open.
+show what it may open. Login without a redirect and session lookup also return
+optional `services` entries with `name`, public `url` and boolean `personal`.
+Wildcard hosts have no launch address. Personal routes override matching shared
+URLs. No upstream address or owner ID is included.
 
 ### Management (requires an admin session or admin token)
 

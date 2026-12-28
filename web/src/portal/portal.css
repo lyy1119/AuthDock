@@ -1,0 +1,107 @@
+:root {
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --bg: #f3f7f7;
+  --panel: #fff;
+  --ink: #182f35;
+  --secondary: #546e73;
+  --border: #dce8e7;
+  --accent: #10786e;
+  --bar: #11665f;
+  --mint: #46c59c;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #10191e;
+  --panel: #1b282f;
+  --ink: #e9f3f5;
+  --secondary: #aec3c9;
+  --border: #2b3d46;
+  --accent: #76dec7;
+  --bar: #123e40;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: var(--bg); color: var(--ink) }
+.center, .workspace { min-height: 100vh; min-height: 100dvh }
+.center { display: grid; place-items: center; padding: 20px }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 6px 22px #153d3808, 0 2px 4px #153d3805;
+}
+.sign-in { width: min(100%, 390px); padding: 32px }
+.sign-in h1 { margin: 0; color: var(--accent) }
+.sign-in p { color: var(--secondary); margin: 6px 0 24px }
+.ant-alert { margin-bottom: 16px }
+.workspace { display: flex; flex-direction: column }
+header, footer { color: white; background: var(--bar) }
+header, nav, .brand, .appearance, .workspace h1, h2 { display: flex; align-items: center }
+header {
+  --mint: #a6f1ce;
+  justify-content: space-between;
+  padding: calc(14px + env(safe-area-inset-top)) 4vw 14px;
+}
+.brand { gap: 11px; font-size: 23px; font-weight: 700; letter-spacing: -.7px }
+nav { gap: 14px }
+nav i { height: 22px; width: 1px; background: #ffffff52 }
+nav .ant-btn.ant-btn-icon-only { color: white; width: 44px; height: 44px; border-radius: 50% }
+nav .ant-btn.ant-btn-icon-only .anticon { font-size: 22px }
+nav .ant-btn.ant-btn-text:hover, nav .ant-btn[aria-expanded=true] { background: #ffffff21; color: white }
+.workspace main { margin: 0 auto 56px; width: min(92%, 660px); flex: 1 }
+.workspace h1 {
+  justify-content: center;
+  gap: 12px;
+  font-size: 24px;
+  font-weight: 600;
+  margin: 48px 0 36px;
+  overflow-wrap: anywhere;
+}
+h1 .anticon { color: #eaa033; font-size: 27px }
+h1 .anticon-moon { color: #899cef }
+.category { margin-top: 24px; padding: 22px 26px 26px }
+h2 { font-size: 17px; gap: 9px; margin: 0 0 22px }
+h2 .anticon { color: var(--accent); font-size: 20px }
+small { margin-left: auto; color: var(--secondary); font-size: 13px; font-weight: 500 }
+.grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px 6px }
+.service { display: flex; flex-direction: column; align-items: center; gap: 10px; text-decoration: none; color: inherit; border-radius: 12px }
+.tile {
+  width: 68px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  font-weight: 600;
+  border-radius: 21px;
+  color: white;
+  background: linear-gradient(140deg, var(--start), var(--end));
+  box-shadow: inset 0 1px 1px #ffffff40, 0 4px 9px color-mix(in srgb, var(--end) 19%, transparent);
+}
+.tone-0 { --start: #fb8a76; --end: #dc445f }
+.tone-1 { --start: #38bfae; --end: #098177 }
+.tone-2 { --start: #6abaff; --end: #326ade }
+.tone-3 { --start: #ac90f7; --end: #7251d5 }
+.tone-4 { --start: #ffbc59; --end: #e07529 }
+.tone-5 { --start: #65849b; --end: #334e68 }
+.caption { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 500 }
+.service:hover, .service:focus-visible { color: var(--accent) }
+@media (prefers-reduced-motion: no-preference) {
+  .tile { transition: transform .18s }
+  .service:hover .tile { transform: translateY(-3px) }
+}
+.empty { padding: 44px 16px; text-align: center; color: var(--secondary) }
+footer { text-align: center; padding: 15px 16px calc(15px + env(safe-area-inset-bottom)); font-size: 13px; color: #d4ece9; overflow-wrap: anywhere }
+.account { overflow-wrap: anywhere; font-weight: 600 }
+.appearance { justify-content: space-between; margin: 24px 0 }
+.appearance { flex-direction: column; align-items: flex-start; gap: 10px }
+.appearance .ant-radio-button-wrapper { padding-inline: 10px }
+@media (max-width: 560px) {
+  header { padding: calc(8px + env(safe-area-inset-top)) 12px 8px 20px }
+  nav { gap: 5px }
+  .brand { font-size: 20px; gap: 8px }
+  .workspace h1 { font-size: 20px; margin: 34px 0 26px; gap: 9px }
+  .category { padding: 17px 10px 21px; border-radius: 18px; margin-top: 18px }
+  h2 { font-size: 15px; margin: 0 9px 18px }
+  .tile { width: min(14vw, 60px); font-size: min(7vw, 27px); border-radius: 28% }
+  .caption { font-size: 12px }
+  .grid { column-gap: 3px }
+}
