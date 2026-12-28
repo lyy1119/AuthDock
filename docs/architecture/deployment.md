@@ -93,7 +93,7 @@ following names, where VERSION is the tag (e.g. v1.2.3):
 | AuthDock-VERSION-docker-amd64.tar.gz | Linux amd64 Docker image archive |
 | AuthDock-VERSION-docker-arm64.tar.gz | Linux arm64 Docker image archive |
 
-Actions retains the same release-ready archives for 14 days. Ordinary main,
+Ordinary main,
 pull request and branch-dispatch builds never publish a Release. Docker images
 are exported as files, not pushed to a registry. No Demo/CD deployment is configured.
 The release job checks exact filenames and archive layouts, then generates SHA256
@@ -179,3 +179,7 @@ the running container, then use the same image and volume with
 The old embedded UI requires no migration of its own; an upgrade to the separated
 layout needs the new Web Dist available at startup. No storage schema migration
 is introduced by this change.
+
+## Artifact retention
+
+Actions keeps up to three builds across branches, tags and PRs, including the current build. Artifacts expire after 14 days at most. Release files are unaffected. The cleanup workflow runs when a build starts and finishes. It skips active builds and only deletes artifacts from completed runs of `build.yml`.

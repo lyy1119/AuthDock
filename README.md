@@ -14,6 +14,8 @@ can focus on business logic instead of implementing their own login systems.
 
 ## Quick start
 
+Actions keeps up to three builds across branches, tags and PRs, including the current build. Artifacts expire after 14 days at most. Release files are unaffected.
+
 Download the matching binary and Web Dist from [Releases](https://github.com/lyy1119/AuthDock/releases).
 Extract both into the same working directory. For example, on Linux amd64
 (replace VERSION with the actual release tag):

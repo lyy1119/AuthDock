@@ -1,0 +1,63 @@
+name: Clean build artifacts
+on:
+  workflow_run:
+    workflows: ["Build and release"]
+    types: [in_progress, completed]
+
+permissions:
+  actions: write
+concurrency:
+  group: prune-build-artifacts
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      # Never check out or execute code from the triggering build.
+      - uses: actions/github-script@v8
+        with:
+          retries: 3
+          script: |
+            const api = github.rest.actions
+            const options = { ...context.repo, per_page: 100 }
+            const trigger = context.payload.workflow_run
+            const groups = new Map()
+            // Finish pagination before deleting anything, so pages cannot shift.
+            for (const item of await github.paginate(api.listArtifactsForRepo, options)) {
+              const id = item.workflow_run?.id
+              if (!id || item.expired) continue
+              if (!groups.has(id)) groups.set(id, [])
+              groups.get(id).push(item.id)
+            }
+
+            const runs = new Map()
+            const query = { ...options, workflow_id: 'build.yml' }
+            for await (const { data } of github.paginate.iterator(api.listWorkflowRuns, query)) {
+              for (const run of data) {
+                if (run.workflow_id !== trigger.workflow_id) continue
+                if (groups.has(run.id) || (run.id === trigger.id && run.status !== 'completed')) {
+                  runs.set(run.id, run)
+                }
+              }
+              if (runs.has(trigger.id) && [...groups.keys()].every(id => runs.has(id))) break
+            }
+
+            const started = run => Date.parse(run.run_started_at || run.created_at)
+            const newest = [...runs.values()].sort((a, b) => started(b) - started(a) || b.id - a.id)
+            let deleted = 0
+            for (const run of newest.slice(3)) {
+              if (run.status !== 'completed') continue
+              // A user may have restarted an old build since the snapshot.
+              const { data: current } = await api.getWorkflowRun({ ...context.repo, run_id: run.id })
+              if (current.status !== 'completed' || current.run_attempt !== run.run_attempt) continue
+              for (const artifact_id of groups.get(run.id)) {
+                try {
+                  await api.deleteArtifact({ ...context.repo, artifact_id })
+                  deleted++
+                } catch (error) {
+                  if (error.status !== 404) throw error
+                }
+              }
+            }
+            core.info('Deleted artifacts: ' + deleted)
