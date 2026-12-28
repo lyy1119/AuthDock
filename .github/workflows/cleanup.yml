@@ -2,7 +2,7 @@ name: Clean build artifacts
 on:
   workflow_run:
     workflows: ["Build and release"]
-    types: [in_progress, completed]
+    types: [requested, completed]
 
 permissions:
   actions: write
