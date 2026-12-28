@@ -1,4 +1,4 @@
-// Package webui serves the compiled React management UI.
+// Package webui serves the compiled React applications.
 //
 // The Vite bundle is deployed separately from the executable.
 package webui
@@ -22,12 +22,14 @@ func Open(dir string) (fs.FS, error) {
 		return nil, fmt.Errorf("webui: resolve dist directory: %w", err)
 	}
 	assets := os.DirFS(absolute)
-	info, err := fs.Stat(assets, "index.html")
-	if err != nil {
-		return nil, fmt.Errorf("webui: %s/index.html: %w (install the matching web-dist release asset)", absolute, err)
-	}
-	if !info.Mode().IsRegular() || info.Size() == 0 {
-		return nil, fmt.Errorf("webui: invalid index.html in %s", absolute)
+	for _, name := range []string{"index.html", "portal.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"} {
+		info, err := fs.Stat(assets, name)
+		if err != nil {
+			return nil, fmt.Errorf("webui: %s/%s: %w (install the matching web-dist release asset)", absolute, name, err)
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return nil, fmt.Errorf("webui: invalid %s in %s", name, absolute)
+		}
 	}
 	entries, err := fs.ReadDir(assets, "assets")
 	if err != nil {

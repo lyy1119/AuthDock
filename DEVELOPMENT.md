@@ -9,7 +9,7 @@
 | 模块、依赖方向、运行时边界 | [架构与源码索引](docs/architecture/overview.md) |
 | 认证、权限、令牌 | [认证](docs/architecture/authentication.md) |
 | 网关路由、上游、转发 | [网关](docs/architecture/gateway.md) |
-| 接口与前端 | [API](docs/architecture/api.md) · [管理界面](docs/architecture/management-ui.md) |
+| 接口与前端 | [API](docs/architecture/api.md) · [门户与管理界面](docs/architecture/management-ui.md) |
 | SQLite 数据、迁移 | [数据模型](docs/architecture/storage.md) |
 | 构建、发布、部署与恢复 | [发布与部署](docs/architecture/deployment.md) |
 | 抽象、职责、依赖决策 | [设计原则](docs/development/principles.md) |
@@ -62,6 +62,6 @@ make ci        # Go 检查、前端构建与四平台交叉编译
 
 ## 已知边界
 
-目前 Portal 与网关独立于 React 管理端，尚未实现统一 PWA 工作台与
-Service Worker；不得在文档中将未来设计视为当前功能。上游服务需要独立
+门户与管理端共用 React 和 Ant Design，通过不同监听器选择认证接口。
+门户联调请构建 Web Dist 后访问网关端口。Service Worker 仅在门户注册，离线时提供重试页。上游服务需要独立
 部署并限制直接访问。前后端版本应同步更新，数据库需独立备份。

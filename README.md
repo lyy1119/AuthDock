@@ -3,12 +3,13 @@
 A lightweight authentication and reverse-proxy gateway for personal services.
 
 AuthDock centralizes accounts, sessions, and access to independently deployed
-services. It uses Go, SQLite, and a React management UI; downstream services
+services. It uses Go, SQLite, and React and Ant Design; downstream services
 can focus on business logic instead of implementing their own login systems.
 
 - Accounts: Argon2id password hashing, administrator and ordinary user roles.
 - Authentication: browser sessions and bearer access/refresh tokens.
 - Gateway: subdomain and path-based routing, per-user or global gates.
+- Portal: four-column personal and shared services, search, local theme selection and an installable HTTPS PWA.
 - Management: users, gates and system settings; separate from the user portal.
 - Deployment: static Go executables, independent Web Dist and Docker images for amd64/arm64.
 
@@ -32,6 +33,10 @@ then run `authdock.exe`. The required layout is:
 ```text
 authdock (or authdock.exe)
 web/dist/index.html
+web/dist/portal.html
+web/dist/sw.js
+web/dist/manifest.webmanifest
+web/dist/icon-{192,512}.png
 web/dist/assets/...
 data/authdock.db      # created at first start
 ```
@@ -108,9 +113,9 @@ make test
 make ci
 ```
 
-The backend is compiled separately from frontend assets. Login and portal
-server-rendered templates remain compiled into the backend, while the React
-management UI is delivered via `web/dist`. See [DEVELOPMENT](DEVELOPMENT.md)
+The backend is compiled separately from frontend assets. Deploy the matching
+`web/dist` with the binary. Both login pages, the portal and the management UI
+use this bundle. Offline mode shows a retry page and never stores private data. See [DEVELOPMENT](DEVELOPMENT.md)
 for source builds, tests and release rules.
 
 ## License

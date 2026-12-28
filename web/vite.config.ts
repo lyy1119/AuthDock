@@ -5,6 +5,7 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   build: {
+    rolldownOptions: { input: ['index.html', 'portal.html'] },
     outDir: 'dist',
     emptyOutDir: true,
     assetsDir: 'assets',
@@ -17,6 +18,7 @@ export default defineConfig({
     proxy: {
       '/api': 'http://127.0.0.1:8080',
       '/login': 'http://127.0.0.1:8080',
+      '/assets/': 'http://127.0.0.1:8080',
       '/healthz': 'http://127.0.0.1:8080',
     },
   },

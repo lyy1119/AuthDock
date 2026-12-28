@@ -51,7 +51,7 @@ func run() error {
 		"optional extra listener that only serves the login portal (empty disables it)")
 	noDNCheck := flag.Bool("no-dn-check", envBool("AUTH_DOCK_NO_DN_CHECK"),
 		"skip the gateway domain check on the user portal (debug only)")
-	webDist := flag.String("web-dist", envOr("AUTH_DOCK_WEB_DIST", "web/dist"), "path to the compiled management UI")
+	webDist := flag.String("web-dist", envOr("AUTH_DOCK_WEB_DIST", "web/dist"), "path to the compiled portal and management UI")
 	showVersion := flag.Bool("version", false, "print version information and exit")
 	resetAdminPassword := flag.Bool("reset-admin-password", false,
 		"give the admin account a new random password (creating the account if needed), print it once and exit")
@@ -136,7 +136,7 @@ func run() error {
 	}
 
 	// Sessions live in the database, so a restart no longer signs everybody out.
-	// The gateway and the management UI share the store: one login covers both.
+	// The gateway and the management UI share storage but use separate sessions.
 	options := httpapi.Options{
 		Store:     db,
 		Sessions:  httpapi.NewDBSessions(db, httpapi.DefaultSessionTTL, refreshTTL),

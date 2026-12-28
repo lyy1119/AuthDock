@@ -35,7 +35,7 @@ A flag always wins over its environment variable. An invalid refresh duration is
 | `-addr` | `AUTH_DOCK_ADDR` | `127.0.0.1:8080` | Management listen address |
 | `-gateway-addr` | `AUTH_DOCK_GATEWAY_ADDR` | `127.0.0.1:8081` | Gateway listen address |
 | `-portal-addr` | `AUTH_DOCK_PORTAL_ADDR` | unset | Extra portal-only listener (skipped if it equals the gateway address) |
-| `-web-dist` | `AUTH_DOCK_WEB_DIST` | `web/dist` | Compiled management UI directory (relative to working directory or absolute) |
+| `-web-dist` | `AUTH_DOCK_WEB_DIST` | `web/dist` | Compiled portal and management UI directory (relative to working directory or absolute) |
 | `-db` | `AUTH_DOCK_DB` | `data/authdock.db` | SQLite file; resolved to an absolute path in logs |
 | `-no-dn-check` | `AUTH_DOCK_NO_DN_CHECK` | off | Skip the gateway domain check (debug only; `1`/`true`/`yes`/`on`) |
 | `-version` | – | – | Print build information and exit |
@@ -77,8 +77,11 @@ Go version comes from `go.mod` and the Node runtime is 24. Go builds set
 `CGO_ENABLED=0` and inject `main.version`, `main.commit`, and
 `main.buildDate`. The admin React bundle is not compiled into the executable.
 Web assets are built once in the same workflow; each Docker build extracts the
-matching Linux archive and the common Web Dist. PWA functionality is not added by
-the packaging changes.
+matching Linux archive and the common Web Dist. The web archive includes the portal worker and manifest.
+Serve all portal paths on the same HTTPS origin. The browser calls relative
+API URLs. Internal HTTP is suitable on loopback or an isolated trusted network.
+Use TLS across untrusted networks. Keep the public gateway and the management
+listener on separate origins.
 
 The workflow publishes exactly seven assets (plus `SHA256SUMS.txt`) with the
 following names, where VERSION is the tag (e.g. v1.2.3):
@@ -114,6 +117,11 @@ authdock-deployment/
 ├── web/
 │   └── dist/
 │       ├── index.html
+│       ├── portal.html
+│       ├── sw.js
+│       ├── manifest.webmanifest
+│       ├── icon-192.png
+│       ├── icon-512.png
 │       └── assets/
 └── data/                # created on first startup
     └── authdock.db

@@ -92,6 +92,14 @@ func TestOpenExternalBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := Open(dir); err == nil {
+		t.Fatal("missing portal was accepted")
+	}
+	for _, name := range []string{"portal.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("test"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Open(dir); err == nil {
 		t.Fatal("missing assets directory was accepted")
 	}
 	if err := os.Mkdir(filepath.Join(dir, "assets"), 0700); err != nil {

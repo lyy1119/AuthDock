@@ -15,9 +15,22 @@ only ever serves one shell):
 | 网关设置 | One row per gate: 名称, 目标 (`https://<prefix>.<domain>/<suffix>`, edited inline), 源, 作用域 (global or one account), save and delete, plus a create dialog. |
 | 系统设置 | Gateway domain, upstream Host mode, upstream certificate check, and 界面配色 (亮色 / 暗色 / 自动). |
 
-The theme applies to the management UI, the login page, the portal and the
-gateway's own error pages; 「自动」 follows the operating system (`auto` is done
-in CSS for the server-rendered pages and with `prefers-color-scheme` plus a
-cached value in the SPA, so a reload does not flash the wrong palette).
+## User portal and login
 
-The UI is an independent Vite bundle in `web/dist/`, served by Go from the configured directory under `/admin/`. Server-rendered login and portal templates remain embedded as backend implementation files. The admin session check and asset cache policy are unchanged; index documents are no-cache and hashed assets immutable. See [deployment](deployment.md) for the matching version and upgrade procedure.
+Vite builds two React 19 + Ant Design entries in the same Web Dist.
+`index.html` is the management application. Go renders `portal.html` with
+the listener mode and the configured theme. The management login uses
+`api/auth/login`, while the gateway uses `api/login` and restores the user
+from `api/session`. The portal only follows server-validated login redirects.
+
+The portal groups services by account scope, searches names and URLs locally,
+and uses local icons with an initial fallback. The profile dialog offers
+logout and a device preference (default, light, dark, system). Default
+inherits the server theme. The device preference does not change management
+settings. The management SPA still uses its own theme provider.
+
+Only the portal registers the native Service Worker in a secure context.
+Its scope is relative to the portal. It handles GET navigations to the home
+and login pages, falling back to a static retry response on network failure.
+It does not cache pages, tokens or API responses. Service subdomains have
+their own origins. See [deployment](deployment.md) for upgrade requirements.

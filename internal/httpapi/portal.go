@@ -18,12 +18,19 @@ import (
 // debugging. Either way it refuses to answer unless the Host matches the
 // gateway domain configured in the system settings.
 
+type portalService struct {
+	Name     string `json:"name"`
+	URL      string `json:"url"`
+	Personal bool   `json:"personal"`
+}
+
 type portalSessionResponse struct {
-	OK         bool         `json:"ok"`
-	User       *userPayload `json:"user,omitempty"`
-	ExpiresAt  string       `json:"expires_at,omitempty"`
-	Domain     string       `json:"domain,omitempty"`
-	RedirectTo string       `json:"redirect_to,omitempty"`
+	Services   []portalService `json:"services,omitempty"`
+	OK         bool            `json:"ok"`
+	User       *userPayload    `json:"user,omitempty"`
+	ExpiresAt  string          `json:"expires_at,omitempty"`
+	Domain     string          `json:"domain,omitempty"`
+	RedirectTo string          `json:"redirect_to,omitempty"`
 	// ReturnToRejected tells the page that a bounce target was present but not
 	// acceptable, so it can say so instead of silently staying put.
 	ReturnToRejected bool `json:"return_to_rejected,omitempty"`
@@ -107,15 +114,23 @@ func (s *server) handlePortalPage(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "该页面只接受 GET 请求")
 		return
 	}
+	if portalAsset(r.URL.Path) {
+		if r.URL.Path == "/sw.js" {
+			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		} else if r.URL.Path == "/manifest.webmanifest" {
+			w.Header().Set("Content-Type", "application/manifest+json")
+		}
+		s.static.ServeHTTP(w, r)
+		return
+	}
 	if r.URL.Path != "/" && r.URL.Path != "/login" {
 		http.NotFound(w, r)
 		return
 	}
-	s.writeStandalonePage(w, r, s.portalPage)
+	s.writeEntry(w, r, "portal")
 }
 
-// handlePortalLogin authenticates any account (user or admin): this is the front
-// door for the people the pedestal serves, not for its operators.
+// handlePortalLogin authenticates ordinary portal accounts.
 func (s *server) handlePortalLogin(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxAdminBody)
 
@@ -211,9 +226,10 @@ func (s *server) handlePortalLogin(w http.ResponseWriter, r *http.Request) {
 	s.logger.Info("portal login succeeded", "username", user.Username, "role", user.Role,
 		"remote", r.RemoteAddr)
 
-	addresses := []string{}
+	var addresses []string
+	var services []portalService
 	if redirectTo == "" {
-		addresses = s.accountAddresses(r, *user, domain)
+		addresses, services = s.accountServices(r, *user, domain)
 	}
 
 	s.logger.Info("portal login redirect", "user", user.Username, "return_to", redirectTo)
@@ -224,6 +240,7 @@ func (s *server) handlePortalLogin(w http.ResponseWriter, r *http.Request) {
 		Domain:           domain,
 		RedirectTo:       redirectTo,
 		ReturnToRejected: redirectTo == "" && rejected != "",
+		Services:         services,
 		Addresses:        addresses,
 		Token:            issued.Access,
 		RefreshToken:     issued.Refresh,
@@ -231,21 +248,37 @@ func (s *server) handlePortalLogin(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// accountAddresses lists the public addresses a user may reach: the global
-// gates plus the ones scoped to their account.
-func (s *server) accountAddresses(r *http.Request, user store.User, domain string) []string {
+// Preserve legacy addresses. Only advertise concrete routes, with personal
+// gates taking precedence over a shared gate at the same public address.
+func (s *server) accountServices(r *http.Request, user store.User, domain string) ([]string, []portalService) {
 	gates, err := s.store.ListGates(r.Context())
 	if err != nil {
-		s.logger.Error("list gates for the success panel", "err", err)
-		return nil
+		s.logger.Error("list portal services", "err", err)
+		return nil, nil
 	}
-	addresses := make([]string, 0, len(gates))
+	var addresses []string
+	var services []portalService
+	seen := make(map[string]int)
 	for _, gate := range gates {
-		if gate.UserID == nil || *gate.UserID == user.ID {
-			addresses = append(addresses, gate.Target(domain))
+		if gate.UserID != nil && *gate.UserID != user.ID {
+			continue
 		}
+		addresses = append(addresses, gate.Target(domain))
+		if domain == "" || gate.ToPrefix == "*" {
+			continue
+		}
+		gate.ToSuffix = strings.TrimPrefix(gate.RoutePrefix(), "/")
+		item := portalService{gate.Name, gate.Target(domain), gate.UserID != nil}
+		if i, exists := seen[item.URL]; exists {
+			if item.Personal {
+				services[i] = item
+			}
+			continue
+		}
+		seen[item.URL] = len(services)
+		services = append(services, item)
 	}
-	return addresses
+	return addresses, services
 }
 
 // handleTokenRefresh exchanges a refresh token for a new pair. The presented
@@ -301,9 +334,10 @@ func (s *server) handlePortalSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	addresses := []string{}
+	var addresses []string
+	var services []portalService
 	if user, err := s.store.GetUserByUsername(r.Context(), session.Username); err == nil {
-		addresses = s.accountAddresses(r, *user, domain)
+		addresses, services = s.accountServices(r, *user, domain)
 	}
 
 	s.writeJSON(w, http.StatusOK, portalSessionResponse{
@@ -311,6 +345,7 @@ func (s *server) handlePortalSession(w http.ResponseWriter, r *http.Request) {
 		User:      &userPayload{Username: session.Username, Role: session.Role},
 		ExpiresAt: session.ExpiresAt.UTC().Format(time.RFC3339),
 		Domain:    domain,
+		Services:  services,
 		Addresses: addresses,
 	})
 }

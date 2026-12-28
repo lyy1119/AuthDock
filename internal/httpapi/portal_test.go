@@ -63,6 +63,7 @@ func newPortalEnv(t *testing.T, withDomain bool, noDNCheck bool) *portalEnv {
 	clock := &fakeClock{current: time.Date(2026, time.January, 1, 12, 0, 0, 0, time.UTC)}
 	// Both handlers share one session store, exactly like the two listeners do.
 	options := Options{
+		WebUI:     testWebUI(),
 		Store:     db,
 		Sessions:  NewSessionStore(DefaultSessionTTL, DefaultRefreshTTL),
 		Now:       clock.Now,
@@ -117,7 +118,7 @@ func TestPortalRefusesMismatchedHost(t *testing.T) {
 		if rec.Code != http.StatusMisdirectedRequest {
 			t.Fatalf("GET / with Host %q = %d, want 421 (refused)", host, rec.Code)
 		}
-		if strings.Contains(rec.Body.String(), "使用你的账号登录") {
+		if strings.Contains(rec.Body.String(), `data-mode="portal"`) {
 			t.Fatalf("the login page was served for Host %q", host)
 		}
 	}
@@ -142,7 +143,7 @@ func TestPortalServesPageForGatewayDomain(t *testing.T) {
 		if contentType := rec.Header().Get("Content-Type"); !strings.HasPrefix(contentType, "text/html") {
 			t.Fatalf("GET %s content type = %q", path, contentType)
 		}
-		if !strings.Contains(rec.Body.String(), "使用你的账号登录") {
+		if !strings.Contains(rec.Body.String(), `data-mode="portal"`) {
 			t.Fatalf("GET %s did not serve the portal page", path)
 		}
 	}
@@ -185,7 +186,7 @@ func TestPortalNoDNCheckBypassesTheDomainGuard(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET / with -no-dn-check = %d, want 200", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "使用你的账号登录") {
+	if !strings.Contains(rec.Body.String(), `data-mode="portal"`) {
 		t.Fatal("the portal page was not served with -no-dn-check")
 	}
 }

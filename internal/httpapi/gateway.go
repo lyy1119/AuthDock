@@ -109,12 +109,21 @@ func (s *server) serveGateway(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func portalAsset(path string) bool {
+	switch path {
+	case "/sw.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png":
+		return true
+	}
+	name, ok := strings.CutPrefix(path, "/assets/")
+	return ok && name != "" && !strings.ContainsAny(name, "/\\") && !strings.Contains(name, "..") && (strings.HasSuffix(name, ".js") || strings.HasSuffix(name, ".css"))
+}
+
 func isPortalPath(path string) bool {
 	switch path {
 	case "/", "/login", "/api/login", "/api/logout", "/api/session", "/api/token":
 		return true
 	}
-	return false
+	return portalAsset(path)
 }
 
 func firstLabel(host string) string {
@@ -130,8 +139,6 @@ func (s *server) servePortalRoutes(w http.ResponseWriter, r *http.Request, domai
 	r = withGatewayDomain(r, domain)
 
 	switch r.URL.Path {
-	case "/", "/login":
-		s.handlePortalPage(w, r)
 	case "/api/login":
 		s.onlyMethod(http.MethodPost, s.handlePortalLogin)(w, r)
 	case "/api/logout":
@@ -142,7 +149,7 @@ func (s *server) servePortalRoutes(w http.ResponseWriter, r *http.Request, domai
 	case "/api/token":
 		s.onlyMethod(http.MethodPost, s.handleTokenRefresh)(w, r)
 	default:
-		http.NotFound(w, r)
+		s.handlePortalPage(w, r)
 	}
 }
 
@@ -373,7 +380,10 @@ func (s *server) redirectToLogin(w http.ResponseWriter, r *http.Request, domain 
 
 func requestProto(r *http.Request) string {
 	if forwarded := r.Header.Get("X-Forwarded-Proto"); forwarded != "" {
-		return strings.TrimSpace(strings.Split(forwarded, ",")[0])
+		proto := strings.ToLower(strings.TrimSpace(strings.Split(forwarded, ",")[0]))
+		if proto == "https" || proto == "http" {
+			return proto
+		}
 	}
 	if r.TLS != nil {
 		return "https"
@@ -459,6 +469,9 @@ func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Ga
 			pr.Out.URL.Path = joined
 			pr.Out.URL.RawPath = escaped
 			pr.SetXForwarded()
+			// The TLS edge may have rewritten both the scheme and the Host.
+			pr.Out.Header.Set("X-Forwarded-Proto", requestProto(r))
+			pr.Out.Header.Set("X-Forwarded-Host", requestAuthority(r))
 			stripOwnCookies(pr.Out.Header)
 		},
 		ModifyResponse: func(resp *http.Response) error {

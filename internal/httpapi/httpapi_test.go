@@ -69,11 +69,8 @@ func newTestEnv(t *testing.T) *testEnv {
 	clock := &fakeClock{current: time.Date(2026, time.January, 1, 12, 0, 0, 0, time.UTC)}
 	sessions := NewSessionStore(DefaultSessionTTL, DefaultRefreshTTL)
 	handler := New(Options{
-		Store: db,
-		WebUI: fstest.MapFS{
-			"index.html":        &fstest.MapFile{Data: []byte(`<!doctype html><html><body><div id="root"></div><script type="module" src="./assets/app-123.js"></script></body></html>`)},
-			"assets/app-123.js": &fstest.MapFile{Data: []byte("console.log('app')")},
-		},
+		Store:    db,
+		WebUI:    testWebUI(),
 		Now:      clock.Now,
 		Sessions: sessions,
 		Logger:   slog.New(slog.NewTextHandler(io.Discard, nil)),
@@ -381,15 +378,13 @@ func TestLoginPageIsServed(t *testing.T) {
 		t.Fatalf("Content-Type = %q, want text/html", contentType)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"AuthDock", "api/auth/login", "alert("} {
+	for _, want := range []string{"AuthDock", `data-mode="admin"`, "./assets/app-123.js"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("login page does not contain %q", want)
 		}
 	}
-	// The page must not hard-code an absolute API path: behind a path-prefixed
-	// reverse proxy (code-server's /proxy/<port>/) it has to stay relative.
-	if strings.Contains(body, `'/api/auth/login'`) || strings.Contains(body, `"/api/auth/login"`) {
-		t.Error("login page hard-codes an absolute API path, which breaks under a prefixed reverse proxy")
+	if asset := doRequest(t, env, http.MethodGet, "/assets/app-123.js", nil); asset.Code != 200 {
+		t.Fatal("missing login script")
 	}
 }
 
@@ -546,7 +541,15 @@ func TestLoginPageFollowsTheThemeSetting(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `data-theme="dark"`) {
 		t.Fatalf("dark theme was not applied: %s", rec.Body.String())
 	}
-	if !strings.Contains(rec.Body.String(), "data-theme='dark'") {
-		t.Fatalf("the page carries no dark palette: %s", rec.Body.String())
+
+}
+
+func testWebUI() fstest.MapFS {
+	return fstest.MapFS{
+		"portal.html":          &fstest.MapFile{Data: []byte(`<html data-theme="{{THEME}}" data-mode="{{MODE}}"><title>AuthDock</title><script src="./assets/app-123.js"></script></html>`)},
+		"sw.js":                &fstest.MapFile{Data: []byte("/* worker */")},
+		"manifest.webmanifest": &fstest.MapFile{Data: []byte("{}")},
+		"index.html":           &fstest.MapFile{Data: []byte(`<!doctype html><html><body><div id="root"></div><script type="module" src="./assets/app-123.js"></script></body></html>`)},
+		"assets/app-123.js":    &fstest.MapFile{Data: []byte("console.log('app')")},
 	}
 }

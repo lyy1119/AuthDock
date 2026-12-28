@@ -3,7 +3,6 @@
 package httpapi
 
 import (
-	_ "embed" // for the //go:embed directive below
 	"encoding/json"
 	"fmt"
 	"io"
@@ -19,12 +18,6 @@ import (
 	"github.com/lyy1119/AuthDock/internal/webui"
 )
 
-//go:embed templates/login.html
-var loginTemplate string
-
-//go:embed templates/portal.html
-var portalTemplate string
-
 // DefaultSessionTTL is how long an admin stays signed in.
 const DefaultSessionTTL = 12 * time.Hour
 
@@ -36,7 +29,7 @@ type Options struct {
 	Limiter  *AttemptLimiter
 	Logger   *slog.Logger
 	Now      func() time.Time
-	WebUI    fs.FS // external management bundle; defaults to web/dist
+	WebUI    fs.FS // external React bundle; defaults to web/dist
 
 	// NoDNCheck disables the gateway domain check on the user portal. It exists
 	// for local debugging (the -no-dn-check flag) and must not be used in
@@ -51,9 +44,9 @@ type server struct {
 	logger   *slog.Logger
 	now      func() time.Time
 
-	loginPage  string
-	portalPage string
-	noDNCheck  bool
+	web       fs.FS
+	static    http.Handler
+	noDNCheck bool
 
 	// transportInsecure is the lazily built transport for https upstreams whose
 	// certificate the gateway cannot verify.
@@ -82,16 +75,12 @@ func New(opts Options) http.Handler {
 
 	mux.HandleFunc("/api/", s.handleUnknownAPI)
 
-	// Pages: the login form is served by this package, the management UI is the
-	// external React bundle.
+	// Pages and shared React assets.
 	mux.HandleFunc("/healthz", s.onlyMethod(http.MethodGet, s.handleHealth))
 	mux.HandleFunc("/login", s.onlyMethod(http.MethodGet, s.handleLoginPage))
 	mux.HandleFunc("/admin", s.handleAdminRoot)
-	assets := opts.WebUI
-	if assets == nil {
-		assets = os.DirFS("web/dist")
-	}
-	mux.Handle("/admin/", s.adminUI(assets))
+	mux.Handle("/assets/", s.static)
+	mux.Handle("/admin/", s.adminUI(s.web))
 	mux.HandleFunc("/", s.handleIndex)
 
 	return securityHeaders(mux)
@@ -143,8 +132,11 @@ func newServer(opts Options) *server {
 		s.now = time.Now
 	}
 
-	s.loginPage = loginTemplate
-	s.portalPage = portalTemplate
+	s.web = opts.WebUI
+	if s.web == nil {
+		s.web = os.DirFS("web/dist")
+	}
+	s.static = webui.NewSPAHandler(s.web)
 
 	return s
 }
@@ -195,7 +187,7 @@ func (s *server) handleLoginPage(w http.ResponseWriter, r *http.Request) {
 		s.redirectRelative(w, "admin/")
 		return
 	}
-	s.writeStandalonePage(w, r, s.loginPage)
+	s.writeEntry(w, r, "admin")
 }
 
 // pageTheme resolves the colour scheme for a server rendered page.
@@ -211,13 +203,19 @@ func (s *server) pageTheme(r *http.Request) string {
 	return normalized
 }
 
-// writeStandalonePage renders one of the self contained pages with the current
-// colour scheme. "auto" is left to the CSS media query, so the page follows the
-// operating system without any script.
-func (s *server) writeStandalonePage(w http.ResponseWriter, r *http.Request, template string) {
+// The listener selects the login API. Never derive this from a URL parameter.
+func (s *server) writeEntry(w http.ResponseWriter, r *http.Request, mode string) {
+	data, err := fs.ReadFile(s.web, "portal.html")
+	if err != nil {
+		s.internalError(w, "read portal.html", err)
+		return
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_, _ = io.WriteString(w, strings.ReplaceAll(template, "{{THEME}}", s.pageTheme(r)))
+	if mode == "portal" {
+		w.Header().Set("Content-Security-Policy", w.Header().Get("Content-Security-Policy")+"; manifest-src 'self'; worker-src 'self'")
+	}
+	_, _ = io.WriteString(w, strings.NewReplacer("{{THEME}}", s.pageTheme(r), "{{MODE}}", mode).Replace(string(data)))
 }
 
 // handleIndex sends visitors to the management area or the login page.
@@ -348,7 +346,7 @@ func isSecureRequest(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
 	}
-	return r.Header.Get("X-Forwarded-Proto") == "https"
+	return requestProto(r) == "https"
 }
 
 func (s *server) writeJSON(w http.ResponseWriter, status int, payload any) {
