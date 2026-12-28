@@ -200,7 +200,23 @@ jobs:
           cid=$(docker run -d --platform "linux/$TARGET_ARCH" -p 127.0.0.1::8080 "$image")
           trap 'docker rm -fv "$cid" >/dev/null' EXIT
           addr=$(docker port "$cid" 8080/tcp)
-          curl --retry 60 --retry-connrefused --retry-delay 1 --fail --silent "http://$addr/healthz"
+          # The TCP proxy may accept connections before AuthDock is listening.
+          # Retry connection resets as well as connection refusals, and distinguish
+          # a slow start (especially under QEMU) from a stopped container.
+          for attempt in $(seq 1 90); do
+            if [[ "$(docker inspect --format '{{.State.Running}}' "$cid")" != true ]]; then
+              docker inspect --format 'Container stopped: exit={{.State.ExitCode}} error={{.State.Error}}' "$cid"
+              exit 1
+            fi
+            if body=$(curl --connect-timeout 2 --max-time 3 --fail --silent "http://$addr/healthz") && [[ "$body" == ok ]]; then
+              echo "AuthDock health check passed"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "AuthDock did not become healthy in time" >&2
+          docker inspect --format 'Container status: {{.State.Status}} exit={{.State.ExitCode}}' "$cid"
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: pkg-${{ needs.check-ref.outputs.version }}-docker-${{ matrix.arch }}

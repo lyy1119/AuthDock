@@ -2,7 +2,7 @@
 FROM alpine:3.23
 RUN apk add --no-cache ca-certificates && \
     addgroup -S -g 10001 authdock && adduser -S -D -H -u 10001 -G authdock authdock && \
-    mkdir -p /data /app/web && chown -R authdock:authdock /data
+    mkdir -p /data /app/web && touch /data/.authdock && chown -R authdock:authdock /data
 ARG TARGETARCH
 WORKDIR /app
 COPY bin/linux/${TARGETARCH}/authdock /app/authdock
