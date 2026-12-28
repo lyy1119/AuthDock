@@ -170,14 +170,30 @@ func (s *Store) SetUserPassword(ctx context.Context, id int64, password string) 
 	return s.GetUserByID(ctx, id)
 }
 
+// PortalPreferencesKey is scoped by the immutable user ID, never by a client-supplied key.
+func PortalPreferencesKey(id int64) string {
+	return fmt.Sprintf("portal.preferences.%d", id)
+}
+
 // DeleteUser removes an account and, through the foreign key, its gateway
 // rules. Callers are responsible for the last-admin and self-deletion guards.
 func (s *Store) DeleteUser(ctx context.Context, id int64) error {
 	if _, err := s.GetUserByID(ctx, id); err != nil {
 		return err
 	}
-	if _, err := s.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id); err != nil {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM settings WHERE key = ?`, PortalPreferencesKey(id)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("store: delete user: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return err
 	}
 	s.restrictFiles()
 	return nil

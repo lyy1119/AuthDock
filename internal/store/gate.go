@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -84,6 +85,9 @@ func (g Gate) Target(domain string) string {
 	if g.ToSuffix != "" {
 		suffix = g.ToSuffix
 	}
+	if g.ToPrefix == "" {
+		return "https://" + domain + g.RoutePrefix()
+	}
 	return fmt.Sprintf("https://%s.%s/%s", g.ToPrefix, domain, suffix)
 }
 
@@ -141,10 +145,10 @@ func ValidateGateFrom(from string) error {
 // wildcard "*" is accepted so a gate can claim every subdomain.
 func NormalizeGateToPrefix(prefix string) (string, error) {
 	normalized := strings.ToLower(strings.TrimSpace(prefix))
-	if normalized == "*" {
+	if normalized == "*" || normalized == "" {
 		return normalized, nil
 	}
-	if normalized == "" || len(normalized) > 63 {
+	if len(normalized) > 63 {
 		return "", errors.New("store: subdomain must be 1-63 characters")
 	}
 	if strings.HasPrefix(normalized, "-") || strings.HasSuffix(normalized, "-") {
@@ -201,11 +205,58 @@ func (s *Store) ListGates(ctx context.Context) ([]Gate, error) {
 	return gates, nil
 }
 
+// SQLite schema v3 requires a nonempty label. DNS zone notation @ is never
+// a valid subdomain label and stays private to the storage layer.
+const apexLabel = "@"
+
+func storedPrefix(prefix string) string {
+	if prefix == "" {
+		return apexLabel
+	}
+	return prefix
+}
+
+// ReservedApexPath protects portal endpoints and their namespaces.
+func ReservedApexPath(value string) bool {
+	first, _, _ := strings.Cut(strings.TrimPrefix(value, "/"), "/")
+	switch first {
+	case "", "api", "login", "admin", "assets", "healthz", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png":
+		return true
+	}
+	return false
+}
+
+// NormalizeGateRoute validates the host/path combination for both create and edit.
+func NormalizeGateRoute(prefix, suffix string) (string, string, error) {
+	label, err := NormalizeGateToPrefix(prefix)
+	if err != nil {
+		return "", "", err
+	}
+	value, err := NormalizeGateToSuffix(suffix)
+	if err != nil {
+		return "", "", err
+	}
+	if label == "" {
+		value = strings.TrimSuffix(value, "/")
+		if ReservedApexPath(value) || strings.ContainsAny(value, "\\?#%*") || path.Clean("/"+value) != "/"+value {
+			return "", "", errors.New("store: a non-reserved absolute route is required on the gateway domain")
+		}
+	}
+	return label, value, nil
+}
+
 // GatesForRoute returns the gates that could serve a subdomain label, ordered by
 // precedence: exact label before the "*" wildcard, longer path prefixes first.
 // The caller picks between the account scoped and global candidates.
 func (s *Store) GatesForRoute(ctx context.Context, prefix string) ([]Gate, error) {
-	rows, err := s.db.QueryContext(ctx, gateSelect+` WHERE g.to_prefix = ? OR g.to_prefix = '*'`, prefix)
+	if prefix == apexLabel {
+		return nil, nil
+	}
+	query := gateSelect + ` WHERE g.to_prefix = ?`
+	if prefix != "" {
+		query += ` OR g.to_prefix = '*'`
+	}
+	rows, err := s.db.QueryContext(ctx, query, storedPrefix(prefix))
 	if err != nil {
 		return nil, fmt.Errorf("store: list gates for route: %w", err)
 	}
@@ -269,7 +320,7 @@ func (s *Store) CreateGate(ctx context.Context, name, from, toPrefix, toSuffix s
 
 	result, err := s.db.ExecContext(ctx,
 		`INSERT INTO gate (name, "from", to_prefix, to_suffix, user_id) VALUES (?, ?, ?, ?, ?)`,
-		cleanName, cleanFrom, cleanPrefix, cleanSuffix, userID)
+		cleanName, cleanFrom, storedPrefix(cleanPrefix), cleanSuffix, userID)
 	if err != nil {
 		return nil, wrapGateWriteError(err)
 	}
@@ -297,7 +348,7 @@ func (s *Store) UpdateGate(ctx context.Context, id int64, name, from, toPrefix, 
 	}
 	if _, err := s.db.ExecContext(ctx,
 		`UPDATE gate SET name = ?, "from" = ?, to_prefix = ?, to_suffix = ?, user_id = ? WHERE id = ?`,
-		cleanName, cleanFrom, cleanPrefix, cleanSuffix, userID, id); err != nil {
+		cleanName, cleanFrom, storedPrefix(cleanPrefix), cleanSuffix, userID, id); err != nil {
 		return nil, wrapGateWriteError(err)
 	}
 	s.restrictFiles()
@@ -325,11 +376,7 @@ func normalizeGateInput(name, from, toPrefix, toSuffix string) (string, string, 
 	if err := ValidateGateFrom(cleanFrom); err != nil {
 		return "", "", "", "", err
 	}
-	cleanPrefix, err := NormalizeGateToPrefix(toPrefix)
-	if err != nil {
-		return "", "", "", "", err
-	}
-	cleanSuffix, err := NormalizeGateToSuffix(toSuffix)
+	cleanPrefix, cleanSuffix, err := NormalizeGateRoute(toPrefix, toSuffix)
 	if err != nil {
 		return "", "", "", "", err
 	}
@@ -364,6 +411,9 @@ func scanGate(row rowScanner) (Gate, error) {
 			return Gate{}, err
 		}
 		return Gate{}, fmt.Errorf("store: scan gate: %w", err)
+	}
+	if gate.ToPrefix == apexLabel {
+		gate.ToPrefix = ""
 	}
 	if userID.Valid {
 		owner := userID.Int64

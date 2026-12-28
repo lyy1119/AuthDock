@@ -116,6 +116,7 @@ export default function GatesPage() {
     try {
       await createGate({
         ...values,
+        to_prefix: values.to_prefix?.trim() ?? '',
         to_suffix: values.to_suffix ?? '',
         user_id: values.user_id === GLOBAL || values.user_id === undefined ? null : values.user_id,
       })
@@ -153,21 +154,22 @@ export default function GatesPage() {
               <span className="literal">https://</span>
               <Input
                 style={{ width: 132 }}
+                placeholder="留空用主域名"
                 value={draft.to_prefix}
                 onChange={(event) => patchDraft(gate.id, { to_prefix: event.target.value })}
                 aria-label="目标子域名"
               />
-              <span className="literal">.{domain || '网关域名未设置'}/</span>
+              <span className="literal">{draft.to_prefix.trim() ? '.' : ''}{domain || '网关域名未设置'}/</span>
               <Input
                 style={{ width: 128 }}
-                placeholder="可留空"
+                placeholder={draft.to_prefix.trim() ? '可留空' : 'app/music'}
                 value={draft.to_suffix}
                 onChange={(event) => patchDraft(gate.id, { to_suffix: event.target.value })}
                 aria-label="目标路径前缀"
               />
             </Space>
             <Typography.Text type="secondary" className="cell-hint">
-              转发内容会接在路径前缀之后
+              {draft.to_prefix.trim() ? '转发时移除路径前缀' : '主域名模式，必须填写路径前缀'}
             </Typography.Text>
           </Space>
         )
@@ -249,7 +251,7 @@ export default function GatesPage() {
 
       <div className="page-toolbar">
         <Typography.Text type="secondary">
-          网关把 <code>https://&lt;子域名&gt;.{domain || '网关域名'}/&lt;路径前缀&gt;</code> 的请求转发到源地址。
+          子域名可留空，例如 <code>https://{domain || '网关域名'}/app/music</code>。主域名仅用于可信服务。
         </Typography.Text>
         <span className="grow" />
         <Button
@@ -287,7 +289,7 @@ export default function GatesPage() {
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ to_suffix: '' }}
+          initialValues={{ to_prefix: '', to_suffix: '' }}
           onFinish={create}
         >
           <Form.Item
@@ -302,10 +304,9 @@ export default function GatesPage() {
           </Form.Item>
           <Form.Item
             name="to_prefix"
-            label="目标子域名"
-            extra={`完整地址：https://<子域名>.${domain || '网关域名'}/<路径前缀>`}
+            label="目标子域名（可选）"
+            extra={`留空使用主域名 https://${domain || '网关域名'}/<路径前缀>`}
             rules={[
-              { required: true, message: '请输入子域名' },
               {
                 pattern: /^(\*|[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)$/,
                 message: '只能是字母、数字、连字符，或使用 * 通配',
@@ -317,10 +318,13 @@ export default function GatesPage() {
           <Form.Item
             name="to_suffix"
             label="目标路径前缀"
-            extra="可留空；填写时会插在转发内容前面，例如 app/"
-            rules={[{ max: 255, message: '最多 255 个字符' }, { pattern: /^\S*$/, message: '不能包含空格' }]}
+            dependencies={['to_prefix']}
+            extra="子域名留空时必填，例如 app/music。仅挂载可信服务，门户与服务共享同一来源。"
+            rules={[({ getFieldValue }) => ({
+              required: !getFieldValue('to_prefix')?.trim(), message: '请填写主域名下的路径前缀',
+            }), { max: 255, message: '最多 255 个字符' }, { pattern: /^\S*$/, message: '不能包含空格' }]}
           >
-            <Input placeholder="留空表示整个子域名" autoComplete="off" />
+            <Input placeholder="app/music" autoComplete="off" />
           </Form.Item>
           <Form.Item
             name="user_id"

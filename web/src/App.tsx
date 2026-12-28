@@ -29,7 +29,7 @@ function ThemedApp() {
       theme={{
         algorithm: resolved === 'dark' ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
         token: {
-          colorPrimary: '#2f6fa8',
+          colorPrimary: '#2563eb',
           borderRadius: 8,
           colorBgLayout: resolved === 'dark' ? '#10161c' : '#f4f7f9',
         },

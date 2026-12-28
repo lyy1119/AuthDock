@@ -9,7 +9,7 @@ can focus on business logic instead of implementing their own login systems.
 - Accounts: Argon2id password hashing, administrator and ordinary user roles.
 - Authentication: browser sessions and bearer access/refresh tokens.
 - Gateway: subdomain and path-based routing, per-user or global gates.
-- Portal: four-column personal and shared services, search, local theme selection and an installable HTTPS PWA.
+- Portal: four-column launcher, personal categories, synced accent color, search and an installable HTTPS PWA.
 - Management: users, gates and system settings; separate from the user portal.
 - Deployment: static Go executables, independent Web Dist and Docker images for amd64/arm64.
 
@@ -78,7 +78,7 @@ Docker reset, upgrade and rollback instructions.
 | Listener | Default | Purpose |
 | --- | --- | --- |
 | Management | 127.0.0.1:8080 | Admin login, UI at `/admin/`, auth and admin APIs |
-| Gateway | 127.0.0.1:8081 | User portal on apex domain and authenticated subdomain services |
+| Gateway | 127.0.0.1:8081 | Portal and authenticated path or subdomain services |
 | Portal only | disabled | Optional additional, apex-only portal listener |
 
 AuthDock serves HTTP; terminate HTTPS at a trusted reverse proxy (e.g. Caddy).
@@ -88,6 +88,16 @@ See [listener and configuration reference](docs/architecture/deployment.md)
 for all flags and environment variables, including
 `-web-dist` / `AUTH_DOCK_WEB_DIST` (default `web/dist`) and
 `-db` / `AUTH_DOCK_DB` (default `data/authdock.db`).
+
+## Portal and path mounts
+
+Use 我的 → 外观 for account accent colors and device display mode. In 我的 → 分类,
+create a category and assign services. Unassigned services appear in 未分类.
+
+For `https://gw.example.net/app/music/`, leave the subdomain blank and set the
+path to `app/music`. The gateway strips that prefix. Only mount trusted apps
+that support a base path. These apps share the portal origin. Keep other apps
+on separate subdomains. See [routing](docs/architecture/gateway.md).
 
 ## Documentation
 
