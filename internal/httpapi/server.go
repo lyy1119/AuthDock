@@ -7,8 +7,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -34,6 +36,7 @@ type Options struct {
 	Limiter  *AttemptLimiter
 	Logger   *slog.Logger
 	Now      func() time.Time
+	WebUI    fs.FS // external management bundle; defaults to web/dist
 
 	// NoDNCheck disables the gateway domain check on the user portal. It exists
 	// for local debugging (the -no-dn-check flag) and must not be used in
@@ -80,11 +83,15 @@ func New(opts Options) http.Handler {
 	mux.HandleFunc("/api/", s.handleUnknownAPI)
 
 	// Pages: the login form is served by this package, the management UI is the
-	// embedded React bundle.
+	// external React bundle.
 	mux.HandleFunc("/healthz", s.onlyMethod(http.MethodGet, s.handleHealth))
 	mux.HandleFunc("/login", s.onlyMethod(http.MethodGet, s.handleLoginPage))
 	mux.HandleFunc("/admin", s.handleAdminRoot)
-	mux.Handle("/admin/", s.adminUI())
+	assets := opts.WebUI
+	if assets == nil {
+		assets = os.DirFS("web/dist")
+	}
+	mux.Handle("/admin/", s.adminUI(assets))
 	mux.HandleFunc("/", s.handleIndex)
 
 	return securityHeaders(mux)
@@ -243,13 +250,13 @@ func (s *server) handleAdminRoot(w http.ResponseWriter, r *http.Request) {
 	s.redirectRelative(w, "admin/")
 }
 
-// adminUI serves the embedded single-page app under /admin/.
+// adminUI serves the external single-page app under /admin/.
 //
 // Hashed assets are public: they carry no data and the browser needs them
 // before it can ask for anything else. Everything else is the app shell, which
 // requires an admin session.
-func (s *server) adminUI() http.Handler {
-	spa := http.StripPrefix("/admin", webui.Handler())
+func (s *server) adminUI(assets fs.FS) http.Handler {
+	spa := http.StripPrefix("/admin", webui.NewSPAHandler(assets))
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

@@ -1,31 +1,44 @@
 // Package webui serves the compiled React management UI.
 //
-// The bundle in ./dist comes from Vite (sources live in ../web) and is embedded
-// into the binary, so a plain `go build` produces one self-contained executable
-// that already carries the management pages. Run `make web` (or `make build`)
-// to regenerate it after changing the frontend.
+// The Vite bundle is deployed separately from the executable.
 package webui
 
 import (
 	"bytes"
-	"embed"
+	"fmt"
 	"io/fs"
 	"net/http"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 )
 
-//go:embed all:dist
-var embedded embed.FS
-
-// Handler serves the embedded bundle.
-func Handler() http.Handler {
-	assets, err := fs.Sub(embedded, "dist")
+// Open validates an external bundle and resolves it to an absolute directory.
+func Open(dir string) (fs.FS, error) {
+	absolute, err := filepath.Abs(dir)
 	if err != nil {
-		panic("webui: embedded bundle is unreadable: " + err.Error())
+		return nil, fmt.Errorf("webui: resolve dist directory: %w", err)
 	}
-	return NewSPAHandler(assets)
+	assets := os.DirFS(absolute)
+	info, err := fs.Stat(assets, "index.html")
+	if err != nil {
+		return nil, fmt.Errorf("webui: %s/index.html: %w (install the matching web-dist release asset)", absolute, err)
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 {
+		return nil, fmt.Errorf("webui: invalid index.html in %s", absolute)
+	}
+	entries, err := fs.ReadDir(assets, "assets")
+	if err != nil {
+		return nil, fmt.Errorf("webui: read assets directory in %s: %w", absolute, err)
+	}
+	for _, entry := range entries {
+		if entry.Type().IsRegular() {
+			return assets, nil
+		}
+	}
+	return nil, fmt.Errorf("webui: empty assets directory in %s", absolute)
 }
 
 // NewSPAHandler serves a single-page application from fsys.

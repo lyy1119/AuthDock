@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -79,39 +81,37 @@ func TestSPARejectsOtherMethods(t *testing.T) {
 	}
 }
 
-// TestEmbeddedBundleIsPresent guards the promise that a plain `go build` ships
-// the management UI: the committed bundle must contain a shell and an asset.
-func TestEmbeddedBundleIsPresent(t *testing.T) {
-	assets, err := fs.Sub(embedded, "dist")
+// The backend can build without a frontend; a deployed bundle is validated
+// before startup and can be loaded from a separate directory.
+func TestOpenExternalBundle(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Open(dir); err == nil {
+		t.Fatal("missing index.html was accepted")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html"), bundleFS().(fstest.MapFS)["index.html"].Data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil {
+		t.Fatal("missing assets directory was accepted")
+	}
+	if err := os.Mkdir(filepath.Join(dir, "assets"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(dir); err == nil {
+		t.Fatal("empty assets directory was accepted")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "assets", "app-123.js"), []byte("console.log('app')"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	assets, err := Open(dir)
 	if err != nil {
-		t.Fatalf("fs.Sub: %v", err)
+		t.Fatal(err)
 	}
-
-	index, err := fs.ReadFile(assets, "index.html")
-	if err != nil {
-		t.Fatalf("reading embedded index.html: %v", err)
+	handler := NewSPAHandler(assets)
+	if rec := get(handler, "/users"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `id="root"`) {
+		t.Fatalf("external shell = %d %s", rec.Code, rec.Body.String())
 	}
-	html := string(index)
-	if !strings.Contains(html, `id="root"`) {
-		t.Errorf("index.html does not look like the app shell: %s", html)
-	}
-	if strings.Contains(html, "/src/main.tsx") {
-		t.Error("index.html still points at the Vite development entry point")
-	}
-	if !strings.Contains(html, `src="./assets/`) {
-		t.Errorf("index.html does not reference a relative built asset: %s", html)
-	}
-
-	entries, err := fs.ReadDir(assets, "assets")
-	if err != nil {
-		t.Fatalf("reading embedded assets: %v", err)
-	}
-	if len(entries) == 0 {
-		t.Fatal("the embedded bundle has no assets")
-	}
-
-	rec := get(Handler(), "/users")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("Handler() GET /users = %d, want 200", rec.Code)
+	if rec := get(handler, "/assets/app-123.js"); rec.Code != http.StatusOK {
+		t.Fatalf("external asset = %d", rec.Code)
 	}
 }

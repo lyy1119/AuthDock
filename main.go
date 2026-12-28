@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,6 +20,7 @@ import (
 	"github.com/lyy1119/AuthDock/internal/httpapi"
 	"github.com/lyy1119/AuthDock/internal/passwd"
 	"github.com/lyy1119/AuthDock/internal/store"
+	"github.com/lyy1119/AuthDock/internal/webui"
 )
 
 const bannerRule = "──────────────────────────────────────────────────────────────────────"
@@ -49,6 +51,7 @@ func run() error {
 		"optional extra listener that only serves the login portal (empty disables it)")
 	noDNCheck := flag.Bool("no-dn-check", envBool("AUTH_DOCK_NO_DN_CHECK"),
 		"skip the gateway domain check on the user portal (debug only)")
+	webDist := flag.String("web-dist", envOr("AUTH_DOCK_WEB_DIST", "web/dist"), "path to the compiled management UI")
 	showVersion := flag.Bool("version", false, "print version information and exit")
 	resetAdminPassword := flag.Bool("reset-admin-password", false,
 		"give the admin account a new random password (creating the account if needed), print it once and exit")
@@ -57,6 +60,15 @@ func run() error {
 	if *showVersion {
 		fmt.Printf("AuthDock %s (commit %s, built %s)\n", version, commit, buildDate)
 		return nil
+	}
+
+	var optionsWebUI fs.FS
+	if !*resetAdminPassword {
+		var err error
+		optionsWebUI, err = webui.Open(*webDist)
+		if err != nil {
+			return err
+		}
 	}
 
 	setSecureUmask()
@@ -131,6 +143,7 @@ func run() error {
 		Limiter:   httpapi.NewAttemptLimiter(5, time.Minute, 15*time.Minute),
 		Logger:    logger,
 		NoDNCheck: *noDNCheck,
+		WebUI:     optionsWebUI,
 	}
 
 	adminSrv := &http.Server{
