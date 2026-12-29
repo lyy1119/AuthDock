@@ -308,3 +308,28 @@ func TestGateScope(t *testing.T) {
 		t.Fatalf("gates after owner deletion = %+v, want only the global gate", gates)
 	}
 }
+
+func TestGateCSPMigration(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "upgrade.db")
+	db := openTestStore(t, file)
+	ctx := context.Background()
+	g, err := db.CreateGate(ctx, "DSH", "127.0.0.1:3080", "dsh", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.db.Exec("ALTER TABLE gate DROP COLUMN pass_csp; PRAGMA user_version=7"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	upgraded := openTestStore(t, file)
+	old, err := upgraded.GetGate(ctx, g.ID)
+	if err != nil || old.PassCSP || old.Name != g.Name {
+		t.Fatalf("migration: %+v %v", old, err)
+	}
+	for _, prefix := range []string{"dsh", "*", ""} {
+		saved, err := upgraded.UpdateGateWithCSP(ctx, g.ID, g.Name, g.From, prefix, "app/dsh", nil, true)
+		if err != nil || saved.PassCSP != (prefix == "dsh") {
+			t.Fatalf("prefix %q: %+v %v", prefix, saved, err)
+		}
+	}
+}

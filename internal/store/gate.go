@@ -35,6 +35,7 @@ type Gate struct {
 	From     string
 	ToPrefix string
 	ToSuffix string
+	PassCSP  bool
 	// UserID scopes the gate: nil means every account may use it, a value
 	// restricts it to that account (whose name is in Username).
 	UserID    *int64
@@ -308,6 +309,10 @@ func (s *Store) GetGate(ctx context.Context, id int64) (*Gate, error) {
 
 // CreateGate validates and inserts a gate. userID nil means the gate is global.
 func (s *Store) CreateGate(ctx context.Context, name, from, toPrefix, toSuffix string, userID *int64) (*Gate, error) {
+	return s.CreateGateWithCSP(ctx, name, from, toPrefix, toSuffix, userID, false)
+}
+
+func (s *Store) CreateGateWithCSP(ctx context.Context, name, from, toPrefix, toSuffix string, userID *int64, passCSP bool) (*Gate, error) {
 	cleanName, cleanFrom, cleanPrefix, cleanSuffix, err := normalizeGateInput(name, from, toPrefix, toSuffix)
 	if err != nil {
 		return nil, err
@@ -319,8 +324,8 @@ func (s *Store) CreateGate(ctx context.Context, name, from, toPrefix, toSuffix s
 	}
 
 	result, err := s.db.ExecContext(ctx,
-		`INSERT INTO gate (name, "from", to_prefix, to_suffix, user_id) VALUES (?, ?, ?, ?, ?)`,
-		cleanName, cleanFrom, storedPrefix(cleanPrefix), cleanSuffix, userID)
+		`INSERT INTO gate (name, "from", to_prefix, to_suffix, user_id, pass_csp) VALUES (?, ?, ?, ?, ?, ?)`,
+		cleanName, cleanFrom, storedPrefix(cleanPrefix), cleanSuffix, userID, passCSP && cleanPrefix != "" && cleanPrefix != "*")
 	if err != nil {
 		return nil, wrapGateWriteError(err)
 	}
@@ -334,6 +339,10 @@ func (s *Store) CreateGate(ctx context.Context, name, from, toPrefix, toSuffix s
 
 // UpdateGate validates and rewrites a gate, including its scope.
 func (s *Store) UpdateGate(ctx context.Context, id int64, name, from, toPrefix, toSuffix string, userID *int64) (*Gate, error) {
+	return s.UpdateGateWithCSP(ctx, id, name, from, toPrefix, toSuffix, userID, false)
+}
+
+func (s *Store) UpdateGateWithCSP(ctx context.Context, id int64, name, from, toPrefix, toSuffix string, userID *int64, passCSP bool) (*Gate, error) {
 	if _, err := s.GetGate(ctx, id); err != nil {
 		return nil, err
 	}
@@ -347,8 +356,8 @@ func (s *Store) UpdateGate(ctx context.Context, id int64, name, from, toPrefix, 
 		}
 	}
 	if _, err := s.db.ExecContext(ctx,
-		`UPDATE gate SET name = ?, "from" = ?, to_prefix = ?, to_suffix = ?, user_id = ? WHERE id = ?`,
-		cleanName, cleanFrom, storedPrefix(cleanPrefix), cleanSuffix, userID, id); err != nil {
+		`UPDATE gate SET name = ?, "from" = ?, to_prefix = ?, to_suffix = ?, user_id = ?, pass_csp = ? WHERE id = ?`,
+		cleanName, cleanFrom, storedPrefix(cleanPrefix), cleanSuffix, userID, passCSP && cleanPrefix != "" && cleanPrefix != "*", id); err != nil {
 		return nil, wrapGateWriteError(err)
 	}
 	s.restrictFiles()
@@ -396,7 +405,7 @@ type rowScanner interface {
 }
 
 const gateSelect = `
-SELECT g.id, g.name, g."from", g.to_prefix, g.to_suffix, g.user_id, COALESCE(u.username, ''), g.created_at
+SELECT g.id, g.name, g."from", g.to_prefix, g.to_suffix, g.pass_csp, g.user_id, COALESCE(u.username, ''), g.created_at
 FROM gate g
 LEFT JOIN users u ON u.id = g.user_id`
 
@@ -406,7 +415,7 @@ func scanGate(row rowScanner) (Gate, error) {
 		userID    sql.NullInt64
 		createdAt string
 	)
-	if err := row.Scan(&gate.ID, &gate.Name, &gate.From, &gate.ToPrefix, &gate.ToSuffix, &userID, &gate.Username, &createdAt); err != nil {
+	if err := row.Scan(&gate.ID, &gate.Name, &gate.From, &gate.ToPrefix, &gate.ToSuffix, &gate.PassCSP, &userID, &gate.Username, &createdAt); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return Gate{}, err
 		}

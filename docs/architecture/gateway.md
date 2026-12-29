@@ -99,3 +99,15 @@ HTTPS redirect for the same host and path — AuthDock answers `502` with a page
 explaining the loop instead of letting the browser bounce. That is what pointing
 an `http://` gate at an HTTPS-only service looks like; the fix is an `https://`
 `from` (plus the CA opt-in) or an HTTP port on the service.
+
+## Upstream CSP
+
+In the management UI enable **透传上游 CSP** on a named subdomain gate
+and save. The default is off. Apex and wildcard gates cannot opt in.
+AuthDock keeps the HTTPS portal frame-ancestor restriction and forwards all
+upstream policies. If the upstream sends no CSP, its scripts and resources
+have no other gateway CSP restrictions. Only enable this for trusted apps.
+Upstream restrictions can still prevent embedding.
+
+Upgrade the executable and Web Dist together. Back up SQLite before startup.
+Migration 8 adds gate.pass_csp with existing routes disabled for passthrough.

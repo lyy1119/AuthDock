@@ -932,3 +932,44 @@ func TestPortalServiceFrames(t *testing.T) {
 		t.Fatal("lost upstream frame restrictions")
 	}
 }
+
+func TestGateCSPPassthrough(t *testing.T) {
+	env := newGatewayEnv(t, false)
+	const upstreamPolicy = "object-src 'none'"
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/policy" {
+			w.Header().Add("Content-Security-Policy", upstreamPolicy)
+			w.Header().Add("Content-Security-Policy", "frame-ancestors 'none'")
+		}
+		w.WriteHeader(200)
+	}))
+	defer up.Close()
+	env.gate(t, "other", up.URL, "other", "", nil)
+	g, err := env.db.CreateGateWithCSP(context.Background(), "DSH", up.URL, "dsh", "", nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := env.login(t, "alice", alicePassword, "")
+	policy := func(sub, path string) string {
+		rec := requestAt(env.handler, "GET", sub+"."+gatewayDomainName, path, c, nil)
+		if rec.Code != 200 {
+			t.Fatal(rec.Code)
+		}
+		return strings.Join(rec.Header().Values("Content-Security-Policy"), "; ")
+	}
+	if got := policy("dsh", "/"); got != "frame-ancestors https://"+gatewayDomainName {
+		t.Fatal(got)
+	}
+	if got := policy("dsh", "/policy"); !strings.Contains(got, upstreamPolicy) || !strings.Contains(got, "frame-ancestors 'none'") {
+		t.Fatal(got)
+	}
+	if got := policy("other", "/"); !strings.Contains(got, "base-uri 'none'") {
+		t.Fatal(got)
+	}
+	if _, err := env.db.UpdateGateWithCSP(context.Background(), g.ID, g.Name, g.From, "dsh", "", nil, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := policy("dsh", "/"); !strings.Contains(got, "script-src 'self' 'unsafe-inline'") {
+		t.Fatal(got)
+	}
+}

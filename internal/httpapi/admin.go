@@ -41,6 +41,7 @@ type adminGate struct {
 	From     string `json:"from"`
 	ToPrefix string `json:"to_prefix"`
 	ToSuffix string `json:"to_suffix"`
+	PassCSP  bool   `json:"pass_csp"`
 	// UserID is null for a gate available to every account.
 	UserID    *int64 `json:"user_id"`
 	Username  string `json:"username"`
@@ -134,6 +135,7 @@ func adminGateDTO(gate store.Gate) adminGate {
 		From:      gate.From,
 		ToPrefix:  gate.ToPrefix,
 		ToSuffix:  gate.ToSuffix,
+		PassCSP:   gate.PassCSP,
 		UserID:    gate.UserID,
 		Username:  gate.Username,
 		CreatedAt: gate.CreatedAt.UTC().Format("2006-01-02T15:04:05Z07:00"),
@@ -510,6 +512,7 @@ func (s *server) createAdminGate(w http.ResponseWriter, r *http.Request) {
 		From     string `json:"from"`
 		ToPrefix string `json:"to_prefix"`
 		ToSuffix string `json:"to_suffix"`
+		PassCSP  bool   `json:"pass_csp"`
 		UserID   *int64 `json:"user_id"`
 	}
 	if !s.decodeAdminJSON(w, r, &body) {
@@ -520,7 +523,7 @@ func (s *server) createAdminGate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	gate, err := s.store.CreateGate(r.Context(), body.Name, body.From, body.ToPrefix, body.ToSuffix, body.UserID)
+	gate, err := s.store.CreateGateWithCSP(r.Context(), body.Name, body.From, body.ToPrefix, body.ToSuffix, body.UserID, body.PassCSP)
 	switch {
 	case err == nil:
 	case errors.Is(err, store.ErrGateExists):
@@ -553,6 +556,7 @@ func (s *server) handleAdminGate(w http.ResponseWriter, r *http.Request) {
 			From     string `json:"from"`
 			ToPrefix string `json:"to_prefix"`
 			ToSuffix string `json:"to_suffix"`
+			PassCSP  bool   `json:"pass_csp"`
 			UserID   *int64 `json:"user_id"`
 		}
 		if !s.decodeAdminJSON(w, r, &body) {
@@ -562,7 +566,7 @@ func (s *server) handleAdminGate(w http.ResponseWriter, r *http.Request) {
 			s.writeError(w, http.StatusBadRequest, "invalid_request", message)
 			return
 		}
-		gate, err := s.store.UpdateGate(r.Context(), id, body.Name, body.From, body.ToPrefix, body.ToSuffix, body.UserID)
+		gate, err := s.store.UpdateGateWithCSP(r.Context(), id, body.Name, body.From, body.ToPrefix, body.ToSuffix, body.UserID, body.PassCSP)
 		if errors.Is(err, store.ErrGateNotFound) {
 			s.writeError(w, http.StatusNotFound, "not_found", "网关不存在")
 			return

@@ -147,3 +147,15 @@ service between two matching bars. The arrow returns to the portal. Select
 the domain in the bottom bar to open the original URL in a new tab, including
 when an upstream disallows embedding. Direct service URLs still work.
 Update both the binary and Web Dist together.
+
+## Upstream CSP
+
+In the management UI enable **透传上游 CSP** on a named subdomain gate
+and save. The default is off. Apex and wildcard gates cannot opt in.
+AuthDock keeps the HTTPS portal frame-ancestor restriction and forwards all
+upstream policies. If the upstream sends no CSP, its scripts and resources
+have no other gateway CSP restrictions. Only enable this for trusted apps.
+Upstream restrictions can still prevent embedding.
+
+Upgrade the executable and Web Dist together. Back up SQLite before startup.
+Migration 8 adds gate.pass_csp with existing routes disabled for passthrough.

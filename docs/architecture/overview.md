@@ -37,3 +37,5 @@ AuthDock 集中管理鉴权与转发，上游服务保持独立。当前网关�
 | 运行维护 | [main.go](../../main.go) | [排查与操作](operations.md) |
 
 各 Go 模块的回归测试位于同目录的 `*_test.go`。打包测试位于 `scripts/ci/tests`。业务规则的维护位置以源码及上述专题为准。
+
+Per-route CSP settings are stored in [schema v8](storage.md) and applied to [gateway responses](gateway.md#upstream-csp).

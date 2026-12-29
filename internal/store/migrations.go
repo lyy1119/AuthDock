@@ -108,6 +108,8 @@ UPDATE sessions SET family = token_hash WHERE family = '';
 CREATE INDEX IF NOT EXISTS sessions_family_idx ON sessions (family);
 CREATE INDEX IF NOT EXISTS sessions_kind_idx ON sessions (scope, kind, expires_at);
 `,
+	// 8: preserve the gateway policy on all existing routes.
+	`ALTER TABLE gate ADD COLUMN pass_csp INTEGER NOT NULL DEFAULT 0 CHECK (pass_csp IN (0,1));`,
 }
 
 // schemaVersion is how many migrations this build expects.
