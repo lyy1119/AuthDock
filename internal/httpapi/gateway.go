@@ -215,6 +215,18 @@ func (s *server) serveGatedRequest(w http.ResponseWriter, r *http.Request, prefi
 
 	s.logger.Info("gateway forwarding", "gate", gate.Name, "user", user.Username,
 		"host", requestHost(r), "path", r.URL.Path, "upstream", gate.From)
+	// Only authorized service responses may be framed by the portal.
+	// The proxy appends any additional restrictions sent by the upstream.
+	if domain != "" && store.ValidateGatewayDomain(domain) == nil {
+		ancestor := "https://" + domain
+		w.Header().Del("X-Frame-Options")
+		if prefix == "" {
+			ancestor = "'self'"
+			w.Header().Set("X-Frame-Options", "SAMEORIGIN")
+		}
+		const csp = "Content-Security-Policy"
+		w.Header().Set(csp, strings.Replace(w.Header().Get(csp), "frame-ancestors 'none'", "frame-ancestors "+ancestor, 1))
+	}
 	s.proxyGate(w, r, *gate, rest)
 }
 

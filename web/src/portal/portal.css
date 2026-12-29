@@ -1,5 +1,6 @@
 :root {
   font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --footer-height: calc(30px + 13px * 1.5);
   --bg: #f3f7f7;
   --panel: #fff;
   --ink: #182f35;
@@ -89,7 +90,7 @@ small { margin-left: auto; color: var(--secondary); font-size: 13px; font-weight
   .service:hover .tile { transform: translateY(-3px) }
 }
 .empty { padding: 44px 16px; text-align: center; color: var(--secondary) }
-footer { text-align: center; padding: 15px 16px calc(15px + env(safe-area-inset-bottom)); font-size: 13px; color: white; overflow-wrap: anywhere }
+footer { text-align: center; min-height: calc(var(--footer-height) + env(safe-area-inset-bottom)); padding: 15px 16px calc(15px + env(safe-area-inset-bottom)); font-size: 13px; color: white; overflow-wrap: anywhere }
 @media (max-width: 560px) {
   header { padding: calc(8px + env(safe-area-inset-top)) 12px 8px 20px }
   nav { gap: 5px }
@@ -101,3 +102,46 @@ footer { text-align: center; padding: 15px 16px calc(15px + env(safe-area-inset-
   .caption { font-size: 12px }
   .grid { column-gap: 3px }
 }
+
+/* Keep both bars visible while the service owns its scrolling viewport. */
+.service-view {
+  --bar-height: calc(var(--footer-height) + max(env(safe-area-inset-top), env(safe-area-inset-bottom)));
+  height: 100vh;
+  height: 100dvh;
+  display: grid;
+  grid-template-rows: var(--bar-height) minmax(0, 1fr) var(--bar-height);
+}
+.service-view header {
+  position: relative;
+  justify-content: center;
+  padding: env(safe-area-inset-top) 64px 0;
+}
+.service-view header a {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  font-size: 21px;
+  border-radius: 12px;
+}
+.service-view a { color: inherit; text-decoration: none }
+.service-view header a:hover { background: #ffffff20 }
+.service-view a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px }
+.service-view h1, .service-view footer a {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.service-view h1 { margin: 0; font-size: 18px; font-weight: 600 }
+.service-view iframe { width: 100%; height: 100%; border: 0; background: var(--bg) }
+.service-view footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 16px env(safe-area-inset-bottom);
+}
+.service-view footer a { line-height: 44px; padding-inline: 8px }
+.service-view footer a:hover { text-decoration: underline }

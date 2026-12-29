@@ -214,7 +214,11 @@ func (s *server) writeEntry(w http.ResponseWriter, r *http.Request, mode string)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	if mode == "portal" {
-		w.Header().Set("Content-Security-Policy", w.Header().Get("Content-Security-Policy")+"; manifest-src 'self'; worker-src 'self'")
+		policy := w.Header().Get("Content-Security-Policy") + "; manifest-src 'self'; worker-src 'self'; frame-src 'self'"
+		if domain := gatewayDomainFrom(r); domain != "" && store.ValidateGatewayDomain(domain) == nil {
+			policy += " https://*." + domain
+		}
+		w.Header().Set("Content-Security-Policy", policy)
 	}
 	_, _ = io.WriteString(w, strings.NewReplacer("{{THEME}}", s.pageTheme(r), "{{MODE}}", mode).Replace(string(data)))
 }

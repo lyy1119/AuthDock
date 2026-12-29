@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Alert, Button, Input, type InputRef } from 'antd'
 import {
-  BookOutlined, CalendarOutlined, CloudOutlined, CodeOutlined, CustomerServiceOutlined,
+  ArrowLeftOutlined, BookOutlined, CalendarOutlined, CloudOutlined, CodeOutlined, CustomerServiceOutlined,
   FolderOutlined, MoonOutlined, PictureOutlined, SearchOutlined,
   SunOutlined, InboxOutlined, UserOutlined, VideoCameraOutlined,
 } from '@ant-design/icons'
@@ -21,14 +21,35 @@ const glyphs = [
   [/movie|video|影视|视频/, VideoCameraOutlined],
 ] as const
 
+function serviceRoute(service: Service) {
+  return '#/service/' + service.id
+}
+
+function ServiceView({ service }: { service: Service }) {
+  return <div className="service-view">
+    <header>
+      <a href="#/" aria-label="返回门户" title="返回门户" onClick={event => {
+        event.preventDefault()
+        location.replace('#/')
+      }}><ArrowLeftOutlined /></a>
+      <h1 title={service.name}>{service.name}</h1>
+    </header>
+    <iframe title={service.name} src={service.url} allowFullScreen />
+    <footer>
+      <a href={service.url} target="_blank" rel="noopener noreferrer"
+        title="在新标签页打开服务">{new URL(service.url).host}</a>
+    </footer>
+  </div>
+}
+
 function ServiceLink({ service }: { service: Service }) {
   const { name, url } = service
-  const address = url.slice('https://'.length)
+  const address = url.replace(/^https?:\/\//, '')
   const key = name + ' ' + address.split('.')[0]
   const match = glyphs.findIndex(([pattern]) => pattern.test(key.toLowerCase()))
   const Icon = glyphs[match]?.[1]
   const color = (match < 0 ? name.charCodeAt(0) : match) % 6
-  return <a className="service" href={url} title={name + ' · ' + address}>
+  return <a className="service" href={serviceRoute(service)} title={name + ' · ' + address}>
     <span className={'tile tone-' + color} aria-hidden>{Icon ? <Icon /> : Array.from(name)[0]?.toUpperCase()}</span>
     <span className="caption">{name}</span>
   </a>
@@ -44,18 +65,21 @@ function Greeting({ name }: { name: string }) {
 export default function Workspace({ session, notice, appearance, onAppearance, onSaved }: Props) {
   const [search, setSearch] = useState(false)
   const [query, setQuery] = useState('')
-  const [profile, setProfile] = useState(location.hash === '#/me')
+  const [route, setRoute] = useState(location.hash)
+  const profile = route === '#/me'
+  // Resolve only server-authorized entries. The hash never supplies a frame URL.
+  const active = session.services?.find(item => serviceRoute(item) === route)
   useEffect(() => {
     const change = () => {
-      setProfile(location.hash === '#/me')
+      setRoute(location.hash)
       window.scrollTo(0, 0)
     }
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
   useEffect(() => {
-    document.title = profile ? '我的 · AuthDock' : 'AuthDock · 服务门户'
-  }, [profile])
+    document.title = active ? active.name + ' · AuthDock' : profile ? '我的 · AuthDock' : 'AuthDock · 服务门户'
+  }, [active, profile])
   const input = useRef<InputRef>(null)
   const keyword = query.trim().toLowerCase()
   const services = (session.services || []).filter(item =>
@@ -79,6 +103,8 @@ export default function Workspace({ session, notice, appearance, onAppearance, o
     }
   }, [session.expires_at])
 
+  if (active) return <ServiceView service={active} />
+
   function toggleSearch() {
     setQuery('')
     setSearch(!search)
@@ -99,7 +125,7 @@ export default function Workspace({ session, notice, appearance, onAppearance, o
       {search && <Input size="large" allowClear prefix={<SearchOutlined />} ref={input}
         placeholder="搜索服务名称或地址" aria-label="搜索服务" value={query}
         onChange={event => setQuery(event.target.value)} onPressEnter={() => {
-          if (services.length === 1) location.assign(services[0].url)
+          if (services.length === 1) location.hash = serviceRoute(services[0])
         }} onKeyDown={event => { if (event.key === 'Escape') toggleSearch() }} />}
       {groups(services, session.preferences ?? defaults).map(([name, items]) => {
         return <section key={name} className="panel category">

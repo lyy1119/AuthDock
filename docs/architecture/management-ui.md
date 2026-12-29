@@ -37,3 +37,11 @@ Its scope is relative to the portal. It handles GET navigations to the home
 and login pages, falling back to a static retry response on network failure.
 It does not cache pages, tokens or API responses. Service subdomains have
 their own origins. See [deployment](deployment.md) for upgrade requirements.
+
+## Service view (2026-12-29)
+
+The portal resolves `#/service/<id>` against the current session's service
+list. No user-supplied URL is loaded from the fragment. Header and footer use
+the existing footer height, with equal allowances for device safe areas. The
+iframe owns the remaining viewport and the service keeps its native URL.
+The footer link opens the original service outside the frame.

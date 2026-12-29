@@ -78,9 +78,14 @@ Login responses also carry a token pair:
 - Sessions store a hash of the token, not the token; refresh tokens are single
   use and a logout revokes the whole chain.
 - On POSIX systems the database file and its sidecars are created with restricted permissions; the process umask is tightened at start-up. On Windows restrict directory access with filesystem ACLs.
-- Responses carry `X-Content-Type-Options`, `X-Frame-Options: DENY`,
+- Portal and management pages carry `X-Content-Type-Options`, `X-Frame-Options: DENY`,
   `Referrer-Policy: no-referrer` and a `Content-Security-Policy` that allows
   scripts and styles only from the app itself plus inline (the external bundle and
   the login page need both).
 
 Upstreams must be trusted and inaccessible directly to external clients; a gateway cannot protect unauthenticated services reached outside it. Terminate HTTPS at a trusted proxy and restrict direct access to the AuthDock listeners, especially management.
+
+Authorized gateway responses allow the portal as a frame ancestor. Path
+mounts use same-origin framing. Subdomains allow the configured HTTPS apex.
+Additional upstream frame restrictions remain in effect. Portal and admin
+pages themselves continue to deny framing.

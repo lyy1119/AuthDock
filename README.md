@@ -139,3 +139,11 @@ Login pages use the bundled PNG icons. The gateway domain reserves
 for browser requests. Check the document response header
 `X-AuthDock-Forwarded-Prefix` to see the mount sent upstream.
 See [gateway routing](docs/architecture/gateway.md).
+
+### Opening services
+
+Select a portal tile or press Enter on a single search result to open the
+service between two matching bars. The arrow returns to the portal. Select
+the domain in the bottom bar to open the original URL in a new tab, including
+when an upstream disallows embedding. Direct service URLs still work.
+Update both the binary and Web Dist together.
