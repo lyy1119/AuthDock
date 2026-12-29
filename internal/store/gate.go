@@ -220,7 +220,7 @@ func storedPrefix(prefix string) string {
 func ReservedApexPath(value string) bool {
 	first, _, _ := strings.Cut(strings.TrimPrefix(value, "/"), "/")
 	switch first {
-	case "", "api", "login", "admin", "assets", "healthz", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png":
+	case "", "api", "login", "admin", "assets", "healthz", "sw.js", "manifest.webmanifest", "favicon.ico", "apple-touch-icon.png", "apple-touch-icon-precomposed.png", "icon-192.png", "icon-512.png":
 		return true
 	}
 	return false

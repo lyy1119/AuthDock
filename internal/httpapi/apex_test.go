@@ -14,7 +14,7 @@ func TestAdminApexRoutes(t *testing.T) {
 	env := newTestEnv(t)
 	cookie := adminCookie(t, env)
 	body := map[string]string{"name": "Music", "from": "127.0.0.1:8000"}
-	for _, path := range []string{"", "/", "*", "/api/session", "login", "/assets/a", "sw.js", "/app/../api", "/app//foo", "admin/abc"} {
+	for _, path := range []string{"", "/", "*", "/api/session", "login", "/assets/a", "favicon.ico", "apple-touch-icon.png", "sw.js", "/app/../api", "/app//foo", "admin/abc"} {
 		body["to_suffix"] = path
 		if rec := doJSON(t, env, "POST", "/api/admin/gates", cookie, body); rec.Code != 400 {
 			t.Fatalf("accepted %q: %d", path, rec.Code)
