@@ -836,6 +836,50 @@ func TestPortalServicesAndForwardedHTTPS(t *testing.T) {
 	}
 }
 
+func TestPublicIcons(t *testing.T) {
+	admin := newTestEnv(t)
+	gateway := newGatewayEnv(t, false)
+	portal := newPortalEnv(t, true, false)
+	for _, path := range []string{"/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/icon-192.png", "/icon-512.png"} {
+		for _, rec := range []*httptest.ResponseRecorder{
+			doRequest(t, admin, "GET", path, nil),
+			requestAt(gateway.handler, "GET", gatewayDomainName, path, nil, nil),
+			portalRequest(t, portal, "GET", path, portalDomain, nil),
+		} {
+			if rec.Code != 200 || rec.Header().Get("Content-Type") != "image/png" || rec.Body.Len() == 0 {
+				t.Fatalf("%s: %d %s", path, rec.Code, rec.Body.String())
+			}
+		}
+		if r := requestAt(gateway.handler, "GET", "music."+gatewayDomainName, path, nil, nil); r.Code != 302 {
+			t.Fatal("subdomain icon bypassed authentication")
+		}
+	}
+}
+
+func TestForwardedMount(t *testing.T) {
+	env := newGatewayEnv(t, false)
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-AuthDock-Forwarded-Prefix", "/fake")
+		_, _ = w.Write([]byte(r.Header.Get("X-Forwarded-Prefix") + "|" + r.URL.Path))
+	}))
+	defer up.Close()
+	env.gate(t, "apex", up.URL, "", "app/calendar", nil)
+	env.gate(t, "sub", up.URL, "svc", "calendar", nil)
+	env.gate(t, "root", up.URL, "direct", "", nil)
+	c := env.login(t, "alice", alicePassword, "")
+	for _, mode := range []string{store.UpstreamHostUpstream, store.UpstreamHostPreserve} {
+		if err := env.db.SetSetting(context.Background(), store.SettingsKeyUpstreamHost, mode); err != nil {
+			t.Fatal(err)
+		}
+		for host, prefix := range map[string]string{"": "/app/calendar", "svc.": "/calendar", "direct.": ""} {
+			r := requestAt(env.handler, "GET", host+gatewayDomainName, prefix+"/assets/test.js", c, map[string]string{"X-Forwarded-Prefix": "/fake"})
+			if r.Code != 200 || r.Header().Get("X-AuthDock-Forwarded-Prefix") != prefix || r.Body.String() != prefix+"|/assets/test.js" {
+				t.Fatalf("%s %s %d %s %v", mode, host, r.Code, r.Body.String(), r.Header())
+			}
+		}
+	}
+}
+
 func TestPortalAssetsStayOnApex(t *testing.T) {
 	env := newGatewayEnv(t, false)
 	portal := newPortalEnv(t, true, false)

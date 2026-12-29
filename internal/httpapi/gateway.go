@@ -113,9 +113,22 @@ func (s *server) serveGateway(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func portalAsset(path string) bool {
+func publicIcon(path string) string {
 	switch path {
-	case "/sw.js", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png":
+	case "/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/icon-192.png":
+		return "icon-192.png"
+	case "/icon-512.png":
+		return "icon-512.png"
+	}
+	return ""
+}
+
+func portalAsset(path string) bool {
+	if publicIcon(path) != "" {
+		return true
+	}
+	switch path {
+	case "/sw.js", "/manifest.webmanifest":
 		return true
 	}
 	name, ok := strings.CutPrefix(path, "/assets/")
@@ -482,13 +495,18 @@ func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Ga
 			pr.Out.Header.Set("X-Forwarded-Proto", requestProto(r))
 			pr.Out.Header.Set("X-Forwarded-Host", requestAuthority(r))
 			pr.Out.Header.Del("X-Forwarded-Prefix")
-			if gate.ToPrefix == "" {
-				pr.Out.Header.Set("X-Forwarded-Prefix", gate.RoutePrefix())
+			if prefix := gate.RoutePrefix(); prefix != "" {
+				pr.Out.Header.Set("X-Forwarded-Prefix", prefix)
 			}
 			stripOwnCookies(pr.Out.Header)
 		},
 		ModifyResponse: func(resp *http.Response) error {
 			dropOwnSetCookies(resp)
+			// Report only the mount sent on this hop, never an upstream-supplied value.
+			resp.Header.Del("X-AuthDock-Forwarded-Prefix")
+			if prefix := resp.Request.Header.Get("X-Forwarded-Prefix"); prefix != "" {
+				resp.Header.Set("X-AuthDock-Forwarded-Prefix", prefix)
+			}
 			if redirectsNowhere(resp, publicURL) {
 				resp.Body.Close()
 				return errUpstreamRedirectLoop

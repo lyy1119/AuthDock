@@ -221,6 +221,10 @@ func (s *server) writeEntry(w http.ResponseWriter, r *http.Request, mode string)
 
 // handleIndex sends visitors to the management area or the login page.
 func (s *server) handleIndex(w http.ResponseWriter, r *http.Request) {
+	if publicIcon(r.URL.Path) != "" {
+		s.handlePortalPage(w, r)
+		return
+	}
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
 		return

@@ -546,6 +546,8 @@ func TestLoginPageFollowsTheThemeSetting(t *testing.T) {
 
 func testWebUI() fstest.MapFS {
 	return fstest.MapFS{
+		"icon-192.png":         &fstest.MapFile{Data: []byte("small")},
+		"icon-512.png":         &fstest.MapFile{Data: []byte("large")},
 		"portal.html":          &fstest.MapFile{Data: []byte(`<html data-theme="{{THEME}}" data-mode="{{MODE}}"><title>AuthDock</title><script src="./assets/app-123.js"></script></html>`)},
 		"sw.js":                &fstest.MapFile{Data: []byte("/* worker */")},
 		"manifest.webmanifest": &fstest.MapFile{Data: []byte("{}")},

@@ -116,6 +116,11 @@ func (s *server) handlePortalPage(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, http.StatusMethodNotAllowed, "method_not_allowed", "该页面只接受 GET 请求")
 		return
 	}
+	if icon := publicIcon(r.URL.Path); icon != "" {
+		w.Header().Set("Content-Type", "image/png")
+		http.ServeFileFS(w, r, s.web, icon)
+		return
+	}
 	if portalAsset(r.URL.Path) {
 		if r.URL.Path == "/sw.js" {
 			w.Header().Set("Content-Type", "text/javascript; charset=utf-8")

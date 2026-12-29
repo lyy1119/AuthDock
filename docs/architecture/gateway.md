@@ -33,11 +33,22 @@ one. `to_suffix` is stripped before forwarding, so
 `app.gw.example.net/tools/deep` with `to_suffix = tools` reaches the upstream as
 `/deep`.
 
+### Diagnosing a mount
+
+For both Host modes, the proxy replaces any client X-Forwarded-Prefix with
+the path it strips, including on subdomain mounts. A root gate removes the
+header. On a proxied response X-AuthDock-Forwarded-Prefix reports the
+outgoing request header. It cannot confirm whether another hop preserved
+it or the application trusted it. Check the document response in Network.
+
 ### Apex path mounts
 
 A blank `to_prefix` selects the gateway domain. A non-empty path such as
 `/app/music` is required. Root, login, admin, api, assets, healthz, sw.js,
-manifest.webmanifest and the two PWA icon paths are reserved. Subdomain
+manifest.webmanifest, icon-192.png, icon-512.png, favicon.ico,
+apple-touch-icon.png and apple-touch-icon-precomposed.png are reserved.
+On the gateway domain, portal and management listeners the icon paths
+serve local PNG files without a session. Other app paths stay protected. Subdomain
 wildcards never match the apex. The portal-only listener does not proxy apps.
 
 For `/app/music/track?id=3` the upstream receives `/track?id=3` with

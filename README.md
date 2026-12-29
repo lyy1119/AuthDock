@@ -131,3 +131,11 @@ for source builds, tests and release rules.
 ## License
 
 [MIT](LICENSE).
+
+### Portal icons and proxy diagnostics
+
+Login pages use the bundled PNG icons. The gateway domain reserves
+`/favicon.ico`, `/apple-touch-icon.png` and `/apple-touch-icon-precomposed.png`
+for browser requests. Check the document response header
+`X-AuthDock-Forwarded-Prefix` to see the mount sent upstream.
+See [gateway routing](docs/architecture/gateway.md).
