@@ -78,7 +78,7 @@ jobs:
           npm ci --no-audit --no-fund
           npm test --if-present
           npm run build
-          for file in index.html portal.html sw.js manifest.webmanifest icon-192.png icon-512.png; do
+          for file in index.html portal.html sw.js manifest.webmanifest icon-192.png icon-512.png assets/authdock-return.js; do
             test -s "dist/$file"
           done
       - uses: actions/setup-python@v6

@@ -67,7 +67,7 @@ func NewSPAHandler(fsys fs.FS) http.Handler {
 		}
 
 		if info, err := fs.Stat(fsys, name); err == nil && !info.IsDir() {
-			if strings.HasPrefix(name, "assets/") {
+			if strings.HasPrefix(name, "assets/") && name != "assets/authdock-return.js" {
 				// Asset names carry a content hash, so they never change.
 				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 			} else {

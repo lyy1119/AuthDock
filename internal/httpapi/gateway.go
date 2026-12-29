@@ -511,6 +511,12 @@ func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Ga
 				pr.Out.Header.Set("X-Forwarded-Prefix", prefix)
 			}
 			stripOwnCookies(pr.Out.Header)
+			if gate.ToPrefix == "" && isServiceNavigation(r) {
+				// Let Go negotiate and transparently decode gzip, even if the client supports br.
+				pr.Out.Header.Del("Accept-Encoding")
+				pr.Out.Header.Del("If-None-Match")
+				pr.Out.Header.Del("If-Modified-Since")
+			}
 		},
 		ModifyResponse: func(resp *http.Response) error {
 			dropOwnSetCookies(resp)
@@ -526,6 +532,9 @@ func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Ga
 			if gate.ToPrefix == "" {
 				resp.Header.Del("Service-Worker-Allowed")
 				rewriteMountedLocation(resp, upstream, publicBase, gate.RoutePrefix())
+				if isServiceNavigation(r) {
+					return addReturnButton(resp)
+				}
 			} else {
 				// Replace only our CSP. ReverseProxy appends all upstream policies.
 				if gate.PassCSP && gate.ToPrefix != "*" && domain != "" && store.ValidateGatewayDomain(domain) == nil && requestHost(r) == gate.ToPrefix+"."+domain {
