@@ -78,7 +78,7 @@ PATCH  /api/admin/users/{id}         {"role"?,"password"?} update
 DELETE /api/admin/users/{id}         delete (not yourself, never the last admin)
 
 GET    /api/admin/gates              {"gateway_domain","gates":[...]}
-POST   /api/admin/gates              {"name","from","to_prefix","to_suffix","user_id"}
+POST   /api/admin/gates              {"name","from","to_prefix","to_suffix","user_id","pass_csp"}
 PATCH  /api/admin/gates/{id}         same fields
 DELETE /api/admin/gates/{id}
 
@@ -87,3 +87,5 @@ PUT    /api/admin/settings           same four fields
 ```
 
 For gate creation or update, an empty `to_prefix` selects the gateway domain and requires a non-reserved `to_suffix`. See [gateway routing](gateway.md).
+
+Gate responses include `pass_csp`. POST and PATCH accept a boolean, default false when omitted. Saving an apex or wildcard route always resets it to false.

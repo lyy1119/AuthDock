@@ -25,6 +25,7 @@ CREATE TABLE gate (
     name       TEXT    NOT NULL,                        -- display name, e.g. 日历
     "from"     TEXT    NOT NULL,                        -- 10.0.0.1:1234 or https://10.0.0.1:443
     to_prefix  TEXT    NOT NULL,                        -- subdomain label or '*'
+    pass_csp   INTEGER NOT NULL DEFAULT 0,
     to_suffix  TEXT    NOT NULL DEFAULT '',             -- path prefix, stripped when forwarding
     user_id    INTEGER REFERENCES users (id) ON DELETE CASCADE,  -- NULL = global
     created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
@@ -58,14 +59,14 @@ upgrades in place on the next start.
 | 5 | `sessions`; gate routes unique per scope |
 | 6 | `sessions.scope` |
 | 7 | `sessions.kind` and `sessions.family` (refresh tokens, revocation) |
+| 8 | `gate.pass_csp` defaults to 0 for new and existing routes |
 
 ## Portal preferences and apex routes
 
-Schema v7 remains unchanged. `settings` stores one JSON value under
+`settings` stores one JSON value under
 `portal.preferences.<user ID>`. Deleting the account removes its preferences
 in the same transaction. Assignments use autoincrement gate IDs.
 
 The existing gate constraint requires a nonempty label. The store encodes
 the apex as `@`, which cannot be entered as a DNS label, and decodes it to
-an empty API string. Older binaries do not implement these routes. Before
-rolling back, remove new apex routes or restore a pre-upgrade backup.
+an empty API string. Older binaries do not implement these routes. Restore a pre-upgrade database backup when rolling back to an older schema.

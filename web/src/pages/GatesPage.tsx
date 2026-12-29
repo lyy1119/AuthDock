@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CheckOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons'
-import { Alert, App, Button, Form, Input, Modal, Popconfirm, Select, Space, Table, Typography } from 'antd'
+import { Alert, App, Button, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Typography } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 
 import {
@@ -14,15 +14,15 @@ import {
   type GateInput,
 } from '../api'
 
-interface Draft {
-  name: string
-  from: string
-  to_prefix: string
-  to_suffix: string
-  user_id: number | null
+type Draft = GateInput
+
+function canPassCSP(prefix?: string) {
+  return !!prefix?.trim() && prefix.trim() !== '*'
 }
 
-const EMPTY_DRAFT: Draft = { name: '', from: '', to_prefix: '', to_suffix: '', user_id: null }
+const policyHint = '仅限明确指定的可信子域名，不支持主域名或通配符。开启后由上游控制脚本等资源，若上游没有 CSP，将仅保留门户嵌入限制。'
+
+const EMPTY_DRAFT: Draft = { name: '', from: '', to_prefix: '', to_suffix: '', pass_csp: false, user_id: null }
 
 /** The scope select uses 0 for "global" because Select values must be unique. */
 const GLOBAL = 0
@@ -62,6 +62,7 @@ export default function GatesPage() {
               from: gate.from,
               to_prefix: gate.to_prefix,
               to_suffix: gate.to_suffix,
+              pass_csp: gate.pass_csp,
               user_id: gate.user_id,
             },
           ]),
@@ -118,6 +119,7 @@ export default function GatesPage() {
         ...values,
         to_prefix: values.to_prefix?.trim() ?? '',
         to_suffix: values.to_suffix ?? '',
+        pass_csp: canPassCSP(values.to_prefix) && !!values.pass_csp,
         user_id: values.user_id === GLOBAL || values.user_id === undefined ? null : values.user_id,
       })
       setCreateOpen(false)
@@ -156,7 +158,7 @@ export default function GatesPage() {
                 style={{ width: 132 }}
                 placeholder="留空用主域名"
                 value={draft.to_prefix}
-                onChange={(event) => patchDraft(gate.id, { to_prefix: event.target.value })}
+                onChange={(event) => patchDraft(gate.id, { to_prefix: event.target.value, pass_csp: canPassCSP(event.target.value) && draft.pass_csp })}
                 aria-label="目标子域名"
               />
               <span className="literal">{draft.to_prefix.trim() ? '.' : ''}{domain || '网关域名未设置'}/</span>
@@ -171,6 +173,12 @@ export default function GatesPage() {
             <Typography.Text type="secondary" className="cell-hint">
               {draft.to_prefix.trim() ? '转发时移除路径前缀' : '主域名模式，必须填写路径前缀'}
             </Typography.Text>
+            <Space title={policyHint}>
+              <Switch size="small" aria-label={draft.name + ' 透传上游 CSP'}
+                disabled={!canPassCSP(draft.to_prefix)} checked={draft.pass_csp}
+                onChange={pass_csp => patchDraft(gate.id, { pass_csp })} />
+              <Typography.Text>透传上游 CSP</Typography.Text>
+            </Space>
           </Space>
         )
       },
@@ -289,7 +297,10 @@ export default function GatesPage() {
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ to_prefix: '', to_suffix: '' }}
+          initialValues={{ to_prefix: '', to_suffix: '', pass_csp: false }}
+          onValuesChange={changed => {
+            if ('to_prefix' in changed && !canPassCSP(changed.to_prefix)) form.setFieldValue('pass_csp', false)
+          }}
           onFinish={create}
         >
           <Form.Item
@@ -325,6 +336,13 @@ export default function GatesPage() {
             }), { max: 255, message: '最多 255 个字符' }, { pattern: /^\S*$/, message: '不能包含空格' }]}
           >
             <Input placeholder="app/music" autoComplete="off" />
+          </Form.Item>
+          <Form.Item noStyle dependencies={['to_prefix']}>
+            {({ getFieldValue }) => (
+              <Form.Item label="透传上游 CSP" name="pass_csp" valuePropName="checked" extra={policyHint}>
+                <Switch disabled={!canPassCSP(getFieldValue('to_prefix'))} />
+              </Form.Item>
+            )}
           </Form.Item>
           <Form.Item
             name="user_id"

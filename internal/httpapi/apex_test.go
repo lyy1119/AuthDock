@@ -87,3 +87,19 @@ func TestApexProxy(t *testing.T) {
 		t.Fatal("missing launch URL")
 	}
 }
+
+func TestAdminCSPOption(t *testing.T) {
+	env := newTestEnv(t)
+	cookie := adminCookie(t, env)
+	body := map[string]any{"name": "DSH", "from": "127.0.0.1:3080", "to_prefix": "dsh", "pass_csp": true}
+	rec := doJSON(t, env, "POST", "/api/admin/gates", cookie, body)
+	var created adminGateResponse
+	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &created) != nil || !created.Gate.PassCSP {
+		t.Fatal(rec.Body.String())
+	}
+	body["pass_csp"] = false
+	rec = doJSON(t, env, "PATCH", "/api/admin/gates/"+strconv.FormatInt(created.Gate.ID, 10), cookie, body)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"pass_csp":false`) {
+		t.Fatal(rec.Body.String())
+	}
+}

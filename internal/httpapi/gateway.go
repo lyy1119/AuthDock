@@ -197,7 +197,7 @@ func (s *server) serveGatedRequest(w http.ResponseWriter, r *http.Request, prefi
 		return
 	}
 
-	gate, rest, found, matchedAny := chooseGate(candidates, r.URL.Path, user.ID)
+	gate, _, found, matchedAny := chooseGate(candidates, r.URL.Path, user.ID)
 	if !found {
 		// Whether the address belongs to another account or to nobody is
 		// deliberately indistinguishable to the visitor: telling them "this
@@ -227,7 +227,7 @@ func (s *server) serveGatedRequest(w http.ResponseWriter, r *http.Request, prefi
 		const csp = "Content-Security-Policy"
 		w.Header().Set(csp, strings.Replace(w.Header().Get(csp), "frame-ancestors 'none'", "frame-ancestors "+ancestor, 1))
 	}
-	s.proxyGate(w, r, *gate, rest)
+	s.proxyGate(w, r, *gate, domain)
 }
 
 // writeNoRoutePage is the single answer for "this address does not resolve for
@@ -466,7 +466,7 @@ func validateReturnTo(raw, domain string) string {
 // ── proxying ────────────────────────────────────────────────────────────
 
 // proxyGate forwards the request upstream with AuthDock's cookies removed.
-func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Gate, rest string) {
+func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Gate, domain string) {
 	upstream, err := upstreamURL(gate.From)
 	if err != nil {
 		s.logger.Error("bad upstream address", "gate", gate.Name, "from", gate.From, "err", err)
@@ -527,6 +527,10 @@ func (s *server) proxyGate(w http.ResponseWriter, r *http.Request, gate store.Ga
 				resp.Header.Del("Service-Worker-Allowed")
 				rewriteMountedLocation(resp, upstream, publicBase, gate.RoutePrefix())
 			} else {
+				// Replace only our CSP. ReverseProxy appends all upstream policies.
+				if gate.PassCSP && gate.ToPrefix != "*" && domain != "" && store.ValidateGatewayDomain(domain) == nil && requestHost(r) == gate.ToPrefix+"."+domain {
+					w.Header().Set("Content-Security-Policy", "frame-ancestors https://"+domain)
+				}
 				rewriteLocation(resp, upstream, publicBase)
 			}
 			return nil
