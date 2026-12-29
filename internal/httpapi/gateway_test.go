@@ -892,3 +892,43 @@ func TestPortalAssetsStayOnApex(t *testing.T) {
 		}
 	}
 }
+
+func TestPortalServiceFrames(t *testing.T) {
+	env := newGatewayEnv(t, false)
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/private" {
+			w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+		}
+		w.WriteHeader(200)
+	}))
+	defer up.Close()
+	env.gate(t, "calendar", up.URL, "", "app/calendar", nil)
+	env.gate(t, "notes", up.URL, "notes", "", nil)
+	c := env.login(t, "alice", alicePassword, "")
+	for _, tc := range []struct {
+		host, path, ancestor string
+		cookie               *http.Cookie
+	}{
+		{"", "/", "'none'", c},
+		{"", "/login", "'none'", nil},
+		{"", "/app/calendar/", "'none'", nil},
+		{"", "/app/calendar/", "'self'", c},
+		{"notes.", "/", "https://" + gatewayDomainName, c},
+	} {
+		rec := requestAt(env.handler, "GET", tc.host+gatewayDomainName, tc.path, tc.cookie, nil)
+		policy := rec.Header().Get("Content-Security-Policy")
+		if !strings.Contains(policy, "frame-ancestors "+tc.ancestor) {
+			t.Fatalf("%s %s %s", tc.host, tc.path, policy)
+		}
+		if tc.path == "/" && tc.host == "" && !strings.Contains(policy, "frame-src 'self' https://*."+gatewayDomainName) {
+			t.Fatal(policy)
+		}
+		if tc.ancestor != "'none'" && (rec.Code != 200 || rec.Header().Get("X-Frame-Options") == "DENY") {
+			t.Fatal(rec.Header())
+		}
+	}
+	rec := requestAt(env.handler, "GET", gatewayDomainName, "/app/calendar/private", c, nil)
+	if !strings.Contains(strings.Join(rec.Header().Values("Content-Security-Policy"), ";"), "frame-ancestors 'none'") {
+		t.Fatal("lost upstream frame restrictions")
+	}
+}

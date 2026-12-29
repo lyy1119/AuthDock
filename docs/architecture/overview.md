@@ -21,7 +21,7 @@ flowchart TD
     Proxy --> Store
 ```
 
-AuthDock 集中管理鉴权与转发，上游服务保持独立。当前网关支持子域名与路径前缀路由、普通账户 Portal 与管理员后台分离；外部 TLS 由代理终止。两个登录页和门户使用 [React 门户入口](../../web/src/portal/main.tsx)，与管理界面一起打包。门户独立注册 [Service Worker](../../web/public/sw.js)。独立二进制和 Web Dist 需版本配套。
+AuthDock 集中管理鉴权与转发，上游服务保持独立。当前网关支持子域名与路径前缀路由、普通账户 Portal 与管理员后台分离；外部 TLS 由代理终止。两个登录页和门户使用 [React 门户入口](../../web/src/portal/main.tsx)，与管理界面一起打包。点击服务后由 [Workspace](../../web/src/portal/Workspace.tsx) 根据会话中的服务 ID 打开[服务页面](management-ui.md#service-view-2026-12-29)。门户独立注册 [Service Worker](../../web/public/sw.js)。独立二进制和 Web Dist 需版本配套。
 
 ## 源码地图
 
