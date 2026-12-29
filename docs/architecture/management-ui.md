@@ -40,8 +40,10 @@ their own origins. See [deployment](deployment.md) for upgrade requirements.
 
 ## Service view (2026-12-29)
 
-The portal resolves `#/service/<id>` against the current session's service
-list. No user-supplied URL is loaded from the fragment. Header and footer use
-the existing footer height, with equal allowances for device safe areas. The
-iframe owns the remaining viewport and the service keeps its native URL.
-The footer link opens the original service outside the frame.
+Tiles and single-result search open the authorized URL directly. Old
+`#/service/<id>` links are resolved against the current session. No iframe
+is created. The [return control](../../web/public/assets/authdock-return.js)
+uses Shadow DOM, pointer capture and a keyboard-accessible button. Its edge
+and relative height are saved in local storage on the portal origin. Storage
+is optional. Direct visits to gateway path mounts also get the control.
+Subdomains use native browser navigation.

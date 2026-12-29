@@ -55,8 +55,12 @@ For `/app/music/track?id=3` the upstream receives `/track?id=3` with
 `X-Forwarded-Prefix: /app/music`. The launcher adds a trailing slash to the
 entry URL so relative assets resolve under the mount. Root-relative and
 upstream-host redirects are mapped back to the mount. Use a service that
-supports a public base path. HTML, JavaScript, cookie paths and absolute API
-URLs inside the application are not rewritten.
+supports a public base path. The gateway leaves application URLs and cookie paths unchanged.
+For same-origin HTML document navigations it adds a deferred script before
+the closing head within the first 64 KiB. Gzip is negotiated by the Go
+transport. Unsupported encodings, attachments, partial responses and
+no-transform responses pass through. An upstream CSP may block the control.
+No CSP relaxation is required. Subdomain documents are never modified.
 
 Mount only fully trusted applications here. Scripts run with the portal origin
 and can access its API and browser storage. Use a separate subdomain if an

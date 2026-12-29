@@ -142,11 +142,11 @@ See [gateway routing](docs/architecture/gateway.md).
 
 ### Opening services
 
-Select a portal tile or press Enter on a single search result to open the
-service between two matching bars. The arrow returns to the portal. Select
-the domain in the bottom bar to open the original URL in a new tab, including
-when an upstream disallows embedding. Direct service URLs still work.
-Update both the binary and Web Dist together.
+Selecting a service opens its own URL in the current window. Path-mounted
+HTML apps get a floating back arrow. Drag it to either edge or click to
+return to the portal. Subdomains use the browser's own navigation controls.
+The launcher keeps its original header and footer. Update both the binary
+and Web Dist together.
 
 ## Upstream CSP
 
